@@ -1172,6 +1172,34 @@ function doPost(e) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
+    // ACTION 1C-2: UBAH METODE PEMBAYARAN TRANSAKSI
+    if (payload.action === 'CHANGE_PAYMENT_METHOD' && payload.changeData) {
+      const c = payload.changeData;
+      const targetId = String(c.idPenjual);
+
+      const jualSheet = ss.getSheetByName('PENJUALAN');
+      if (jualSheet && jualSheet.getLastRow() > 1) {
+        const jData = jualSheet.getDataRange().getValues();
+        for (let r = 1; r < jData.length; r++) {
+          if (String(jData[r][0]) === targetId) {
+            const oldNote = String(jData[r][7] || '');
+            jualSheet.getRange(r + 1, 4).setValue(String(c.metodeLabel || c.newMethod).toUpperCase());
+            jualSheet.getRange(r + 1, 6).setValue(Number(c.nominalBayar) || 0);
+            jualSheet.getRange(r + 1, 7).setValue(Number(c.kembalian) || 0);
+            jualSheet.getRange(r + 1, 8).setValue(`[UBAH METODE: ${c.oldMethod} -> ${c.metodeLabel || c.newMethod} | ${c.reason}] ${oldNote}`.trim());
+            break;
+          }
+        }
+      }
+
+      appendAuditLog(ss, c.changedAt, 'UBAH METODE BAYAR', `Struk #${c.idPenjual}`, Number(c.totalBelanja) || 0, `${c.oldMethod} -> ${c.metodeLabel || c.newMethod} (${c.reason})`, c.cashier, '');
+
+      return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        message: 'Metode pembayaran berhasil diperbarui'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
     // ACTION 1D: LOG HAPUS OPEN TABLE
     if (payload.action === 'VOID_OPEN_TABLE' && payload.tableLog) {
       const tl = payload.tableLog;
@@ -1427,15 +1455,15 @@ function generateShortHex() {
 
           <div class="space-y-3 text-xs">
             <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--card-border)] text-[11px] text-[var(--muted-foreground)] leading-relaxed">
-              <strong>Clear Cache Aplikasi</strong> akan membersihkan <em>Browser Cache Storage</em>, <em>Service Worker</em>, serta cache katalog menu/kategori lokal lalu memuat ulang halaman. <strong>Riwayat transaksi, antrean offline, PIN Admin, dan URL API tetap aman.</strong>
+              <strong>Clear Cache Riwayat Lokal</strong> hanya akan menghapus riwayat transaksi, riwayat shift, &amp; log stok yang tersimpan di perangkat ini lalu memuat ulang halaman. <strong>URL WebApp Spreadsheet, Profil Toko, Katalog Menu, &amp; PIN Admin tetap aman (tidak perlu input ulang).</strong>
             </div>
 
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="clearWebAppCache(false)" class="px-4 py-2.5 font-bold rounded-xl bg-amber-600 hover:bg-amber-700 text-white cursor-pointer flex items-center gap-1.5 shadow-xs active:scale-95 transition-all">
-                <span>🧹 Clear Cache &amp; Reload</span>
+                <span>🧹 Clear Cache Riwayat Lokal</span>
               </button>
               <button type="button" onclick="requestFactoryResetWebApp()" class="px-4 py-2.5 font-bold rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-600 hover:bg-rose-600 hover:text-white cursor-pointer flex items-center gap-1.5 transition-colors">
-                <span>🔒 Reset Total Data Lokal (Admin)</span>
+                <span>🔒 Reset Data Lokal (Admin)</span>
               </button>
             </div>
           </div>
@@ -1598,6 +1626,84 @@ function generateShortHex() {
           <button type="button" onclick="closeModal('admin-pin')" class="flex-1 py-2.5 rounded-xl border border-[var(--border)] hover:bg-[var(--content)] font-semibold cursor-pointer">Batal</button>
           <button type="submit" id="adminPinConfirmBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer shadow-md">
             Verifikasi &amp; Eksekusi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══ MODAL: UBAH METODE PEMBAYARAN (GABUNG SETTINGAN VOID / ADMIN) ═══ -->
+  <div id="modal-change-payment" class="fixed inset-0 z-[55] hidden">
+    <div class="absolute inset-0 bg-black/65 backdrop-blur-xs" onclick="closeModal('change-payment')"></div>
+    <div class="modal-slide absolute bottom-0 md:top-1/2 md:bottom-auto md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 w-full md:max-w-md bg-[var(--card)] rounded-t-2xl md:rounded-2xl flex flex-col overflow-hidden shadow-2xl safe-bottom border border-[var(--border)]">
+      <div class="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-base">💳</span>
+          <div>
+            <h3 class="text-sm font-bold">Ubah Metode Pembayaran</h3>
+            <p class="text-[11px] text-[var(--muted-foreground)]" id="cpTargetInfo">Struk #-</p>
+          </div>
+        </div>
+        <button onclick="closeModal('change-payment')" class="w-8 h-8 rounded-lg hover:bg-[var(--content)] flex items-center justify-center text-[var(--muted-foreground)] text-lg cursor-pointer">&times;</button>
+      </div>
+
+      <form onsubmit="submitChangePaymentForm(event)" class="p-5 space-y-3.5 text-xs max-h-[82vh] overflow-y-auto">
+        <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--card-border)] flex items-center justify-between">
+          <div>
+            <p class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold">Metode Saat Ini</p>
+            <p id="cpOldMethod" class="font-black text-xs mt-0.5">-</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[10px] text-[var(--muted-foreground)] uppercase font-bold">Total Tagihan</p>
+            <p id="cpTotalAmount" class="font-black text-sm text-[var(--primary)] mt-0.5">Rp0</p>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-[var(--muted-foreground)] mb-1">Pilih Metode Baru *</label>
+          <select id="cpNewMethodSelect" onchange="onChangePaymentMethodSelect()"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] font-bold">
+            <option value="CASH">💵 CASH</option>
+            <option value="QRIS">📱 QRIS</option>
+            <option value="SPLIT">⚖️ SPLIT (Cash + QRIS)</option>
+            <option value="GOJEK">🟢 GoFood (Gojek)</option>
+            <option value="GRAB">🟩 GrabFood (Grab)</option>
+            <option value="SHOPEEFOOD">🟠 ShopeeFood</option>
+          </select>
+        </div>
+
+        <!-- Input Nominal jika CASH -->
+        <div id="cpCashBox" class="hidden space-y-2 p-3 rounded-xl border border-blue-500/30 bg-blue-500/5">
+          <div class="flex items-center justify-between">
+            <label class="font-semibold text-[var(--muted-foreground)]">Uang Diterima (Rp)</label>
+            <button type="button" onclick="setCpCashExact()" class="text-[11px] text-[var(--link)] font-bold hover:underline cursor-pointer">Uang Pas</button>
+          </div>
+          <input id="cpCashPaidInput" type="number" min="0" oninput="updateCpCashChange()"
+            class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] font-bold" />
+          <div class="flex justify-between text-[11px]">
+            <span class="text-[var(--muted-foreground)]">Kembalian:</span>
+            <span id="cpCashChangeDisplay" class="font-black text-emerald-600 dark:text-emerald-400">Rp0</span>
+          </div>
+        </div>
+
+        <!-- Input Nominal jika SPLIT -->
+        <div id="cpSplitBox" class="hidden grid grid-cols-2 gap-2 p-3 rounded-xl border border-purple-500/30 bg-purple-500/5">
+          <div>
+            <label class="block font-semibold text-[var(--muted-foreground)] mb-1">Nominal CASH (Rp)</label>
+            <input id="cpSplitCashInput" type="number" min="0" oninput="syncCpSplit('cash')"
+              class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] font-bold" />
+          </div>
+          <div>
+            <label class="block font-semibold text-[var(--muted-foreground)] mb-1">Nominal QRIS (Rp)</label>
+            <input id="cpSplitQrisInput" type="number" min="0" oninput="syncCpSplit('qris')"
+              class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] font-bold" />
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeModal('change-payment')" class="flex-1 py-2.5 rounded-xl border border-[var(--border)] hover:bg-[var(--content)] font-semibold cursor-pointer">Batal</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-bold cursor-pointer shadow-md">
+            Verifikasi PIN Admin 🔒
           </button>
         </div>
       </form>
@@ -2327,14 +2433,20 @@ async function clearWebAppCache(hardReset = false) {
     sessionStorage.clear();
 
     if (hardReset) {
-      // Reset penuh seluruh data localStorage
+      // Pertahankan URL WebApp Spreadsheet agar tidak perlu input ulang
+      const savedAppsScriptUrl = localStorage.getItem(STORAGE_KEYS.APPS_SCRIPT_URL);
       localStorage.clear();
-      showToast('Seluruh data lokal & cache dibersihkan! Memuat ulang...', 'success');
+      if (savedAppsScriptUrl) {
+        localStorage.setItem(STORAGE_KEYS.APPS_SCRIPT_URL, savedAppsScriptUrl);
+      }
+      showToast('Data lokal dibersihkan (URL Spreadsheet tetap aman)! Memuat ulang...', 'success');
     } else {
-      // Hanya bersihkan cache katalog/kategori lokal agar menarik ulang data segar dari Sheets
-      localStorage.removeItem(STORAGE_KEYS.PRODUCTS);
-      localStorage.removeItem(STORAGE_KEYS.CATEGORIES);
-      showToast('Cache WebApp & katalog dibersihkan! Memuat ulang...', 'success');
+      // Hanya bersihkan riwayat lokal (transaksi, riwayat shift, log kas laci, & log stok)
+      localStorage.removeItem(STORAGE_KEYS.TRANSACTIONS);
+      localStorage.removeItem(STORAGE_KEYS.SHIFT_HISTORY);
+      localStorage.removeItem(STORAGE_KEYS.CASH_DRAWER_LOGS);
+      localStorage.removeItem(STORAGE_KEYS.STOCK_LOGS);
+      showToast('Riwayat lokal dibersihkan! URL Spreadsheet & menu tetap tersimpan.', 'success');
     }
 
     setTimeout(() => {
@@ -2438,6 +2550,8 @@ function submitAdminPinVerification(e) {
 
   if (action.type === 'VOID_TX') {
     executeVoidTransaction(action.payloadData.idPenjual, reason);
+  } else if (action.type === 'CHANGE_PAYMENT_METHOD') {
+    executeChangePaymentMethod(action.payloadData, reason);
   } else if (action.type === 'DELETE_PRODUCT') {
     executeDeleteProduct(action.payloadData.sku, reason);
   } else if (action.type === 'DELETE_OPEN_TABLE') {
@@ -5295,6 +5409,190 @@ async function executeVoidTransaction(idPenjual, reason) {
 }
 
 // ═══════════════════════════════════════════════════════
+// CHANGE PAYMENT METHOD (ADMIN PIN PROTECTED - SAME AS VOID)
+// ═══════════════════════════════════════════════════════
+let pendingPaymentChange = null;
+
+function openChangePaymentModal(idPenjual) {
+  const tx = transactions.find(t => String(t.idPenjual) === String(idPenjual));
+  if (!tx || tx.isVoid) return;
+
+  pendingPaymentChange = {
+    idPenjual: tx.idPenjual,
+    totalBelanja: Number(tx.totalBelanja) || 0,
+    oldMethodLabel: tx.metodeLabel || tx.metodePembayaran || 'CASH'
+  };
+
+  document.getElementById('cpTargetInfo').textContent = `Struk #${tx.idPenjual} • ${tx.tanggal || ''}`;
+  document.getElementById('cpOldMethod').textContent = pendingPaymentChange.oldMethodLabel;
+  document.getElementById('cpTotalAmount').textContent = formatRp(pendingPaymentChange.totalBelanja);
+
+  const baseMethod = String(tx.metodePembayaran || 'CASH').toUpperCase();
+  const sel = document.getElementById('cpNewMethodSelect');
+  sel.value = ['CASH', 'QRIS', 'SPLIT', 'GOJEK', 'GRAB', 'SHOPEEFOOD'].includes(baseMethod) ? baseMethod : 'CASH';
+
+  onChangePaymentMethodSelect();
+  openModal('change-payment');
+}
+
+function onChangePaymentMethodSelect() {
+  if (!pendingPaymentChange) return;
+  const method = document.getElementById('cpNewMethodSelect').value;
+  const total = pendingPaymentChange.totalBelanja;
+  const cashBox = document.getElementById('cpCashBox');
+  const splitBox = document.getElementById('cpSplitBox');
+
+  cashBox.classList.toggle('hidden', method !== 'CASH');
+  splitBox.classList.toggle('hidden', method !== 'SPLIT');
+
+  if (method === 'CASH') {
+    document.getElementById('cpCashPaidInput').value = total;
+    updateCpCashChange();
+  } else if (method === 'SPLIT') {
+    const half = Math.floor(total / 2);
+    document.getElementById('cpSplitCashInput').value = half;
+    document.getElementById('cpSplitQrisInput').value = total - half;
+  }
+}
+
+function setCpCashExact() {
+  if (!pendingPaymentChange) return;
+  document.getElementById('cpCashPaidInput').value = pendingPaymentChange.totalBelanja;
+  updateCpCashChange();
+}
+
+function updateCpCashChange() {
+  if (!pendingPaymentChange) return;
+  const paid = parseFloat(document.getElementById('cpCashPaidInput').value) || 0;
+  const change = paid - pendingPaymentChange.totalBelanja;
+  const el = document.getElementById('cpCashChangeDisplay');
+  if (change < 0) {
+    el.textContent = `Kurang ${formatRp(Math.abs(change))}`;
+    el.className = 'font-black text-[var(--error)]';
+  } else {
+    el.textContent = formatRp(change);
+    el.className = 'font-black text-emerald-600 dark:text-emerald-400';
+  }
+}
+
+function syncCpSplit(source) {
+  if (!pendingPaymentChange) return;
+  const total = pendingPaymentChange.totalBelanja;
+  const cashEl = document.getElementById('cpSplitCashInput');
+  const qrisEl = document.getElementById('cpSplitQrisInput');
+
+  if (source === 'cash') {
+    const c = Math.min(total, Math.max(0, parseInt(cashEl.value) || 0));
+    qrisEl.value = total - c;
+  } else {
+    const q = Math.min(total, Math.max(0, parseInt(qrisEl.value) || 0));
+    cashEl.value = total - q;
+  }
+}
+
+function submitChangePaymentForm(e) {
+  e.preventDefault();
+  if (!pendingPaymentChange) return;
+
+  const newMethod = document.getElementById('cpNewMethodSelect').value;
+  const total = pendingPaymentChange.totalBelanja;
+  let nominalBayar = total;
+  let kembalian = 0;
+  let splitCash = 0;
+  let splitQris = 0;
+
+  if (newMethod === 'CASH') {
+    nominalBayar = parseFloat(document.getElementById('cpCashPaidInput').value) || 0;
+    if (nominalBayar < total) {
+      showToast('Nominal uang tunai kurang dari total tagihan!', 'error');
+      return;
+    }
+    kembalian = nominalBayar - total;
+  } else if (newMethod === 'SPLIT') {
+    splitCash = parseInt(document.getElementById('cpSplitCashInput').value) || 0;
+    splitQris = parseInt(document.getElementById('cpSplitQrisInput').value) || 0;
+    if (splitCash + splitQris !== total || splitCash <= 0 || splitQris <= 0) {
+      showToast('Total CASH + QRIS pada Split harus sama dengan total tagihan (keduanya > 0)!', 'error');
+      return;
+    }
+  }
+
+  closeModal('change-payment');
+
+  openAdminPinModal({
+    type: 'CHANGE_PAYMENT_METHOD',
+    title: `Ubah Metode Struk #${pendingPaymentChange.idPenjual} (Admin)`,
+    targetDesc: `Struk #${pendingPaymentChange.idPenjual}: ${pendingPaymentChange.oldMethodLabel} ➔ ${newMethod}`,
+    requireReason: true,
+    reasonPlaceholder: 'Contoh: Pelanggan jadi bayar pakai QRIS / salah pencet metode',
+    payloadData: {
+      idPenjual: pendingPaymentChange.idPenjual,
+      newMethod,
+      nominalBayar,
+      kembalian,
+      splitCash,
+      splitQris
+    }
+  });
+}
+
+async function executeChangePaymentMethod(payloadData, reason) {
+  const { idPenjual, newMethod, nominalBayar, kembalian, splitCash, splitQris } = payloadData;
+  const tx = transactions.find(t => String(t.idPenjual) === String(idPenjual));
+  if (!tx || tx.isVoid) return;
+
+  const oldMethodLabel = tx.metodeLabel || tx.metodePembayaran;
+  const changedAt = formatNowIndonesian(new Date());
+  const cashier = activeShift ? activeShift.cashier : (tx.cashier || 'Kasir 1');
+
+  const metodeLabelForSheets = newMethod === 'SPLIT'
+    ? `SPLIT (CASH ${splitCash} + QRIS ${splitQris})`
+    : newMethod;
+
+  tx.metodePembayaran = newMethod;
+  tx.metodeLabel = metodeLabelForSheets;
+  tx.nominalBayar = nominalBayar;
+  tx.kembalian = kembalian;
+  tx.splitCash = splitCash;
+  tx.splitQris = splitQris;
+  tx.paymentChangedAt = changedAt;
+  tx.paymentChangeReason = reason;
+  tx.paymentChangedFrom = oldMethodLabel;
+
+  saveTransactions();
+  renderHistoryList();
+  updateShiftUI();
+  showToast(`Metode Struk #${tx.idPenjual} diubah ke ${metodeLabelForSheets}!`, 'success');
+
+  const apiUrl = getAppsScriptUrl();
+  if (apiUrl) {
+    try {
+      await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'CHANGE_PAYMENT_METHOD',
+          changeData: {
+            idPenjual: tx.idPenjual,
+            oldMethod: oldMethodLabel,
+            newMethod: newMethod,
+            metodeLabel: metodeLabelForSheets,
+            totalBelanja: tx.totalBelanja,
+            nominalBayar: nominalBayar,
+            kembalian: kembalian,
+            reason: reason,
+            cashier: cashier,
+            changedAt: changedAt
+          }
+        })
+      });
+    } catch (e) {
+      console.warn('Gagal sinkron ubah metode ke Sheets:', e);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
 // OFFLINE QUEUE MANAGEMENT
 // ═══════════════════════════════════════════════════════
 function enqueueOfflineTransaction(payload, localId) {
@@ -5643,9 +5941,10 @@ function renderHistoryList() {
           ${tx.items.map(i => `${i.qty}x ${escapeHtml(i.nama)}`).join(', ')}
         </p>
         ${tx.isVoid ? `<p class="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">Alasan Void: ${escapeHtml(tx.voidReason || '-')} (${tx.voidedAt || ''})</p>` : ''}
+        ${!tx.isVoid && tx.paymentChangedAt ? `<p class="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">Ubah Metode: ${escapeHtml(tx.paymentChangedFrom || '-')} ➔ ${escapeHtml(tx.metodeLabel || tx.metodePembayaran)} • ${escapeHtml(tx.paymentChangeReason || '-')}</p>` : ''}
       </div>
 
-      <div class="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--card-border)]">
+      <div class="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--card-border)] flex-wrap">
         <div class="text-left sm:text-right mr-1">
           <p class="text-sm font-black ${tx.isVoid ? 'line-through text-[var(--muted-foreground)]' : 'text-[var(--primary)]'}">${formatRp(tx.totalBelanja)}</p>
           <p class="text-[10px] text-[var(--muted-foreground)]">Kasir: ${escapeHtml(tx.cashier)}</p>
@@ -5654,6 +5953,12 @@ function renderHistoryList() {
           <span>🖨️ Struk</span>
         </button>
         ${!tx.isVoid ? `
+          <button onclick="reprintTransactionKitchen(${tx.idPenjual})" class="px-2.5 py-1.5 rounded-xl border border-slate-500/40 bg-slate-500/10 hover:bg-[var(--content)] text-xs font-semibold cursor-pointer flex items-center gap-1" title="Cetak Ulang Tiket Kitchen">
+            <span>🍳 Kitchen</span>
+          </button>
+          <button onclick="openChangePaymentModal(${tx.idPenjual})" class="px-2.5 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-600 hover:text-white text-xs font-bold cursor-pointer transition-colors" title="Ubah Metode Pembayaran (Butuh PIN Admin)">
+            💳 Ubah Metode
+          </button>
           <button onclick="requestVoidTransaction(${tx.idPenjual})" class="px-2.5 py-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-600 hover:bg-rose-600 hover:text-white text-xs font-bold cursor-pointer transition-colors" title="Batalkan Transaksi (Butuh PIN Admin)">
             🔒 Void
           </button>
@@ -5668,6 +5973,20 @@ function reprintTransaction(idPenjual) {
   if (!tx) return;
   activeReceiptData = tx;
   renderThermalReceipt(tx);
+  openModal('receipt');
+}
+
+function reprintTransactionKitchen(idPenjual) {
+  const tx = transactions.find(t => String(t.idPenjual) === String(idPenjual));
+  if (!tx) return;
+  renderKitchenTicket({
+    tableName: tx.note || `Struk #${tx.idPenjual}`,
+    cashier: tx.cashier || (activeShift ? activeShift.cashier : 'Kasir 1'),
+    time: tx.tanggal || formatNowIndonesian(),
+    items: tx.items || [],
+    kitchenNote: `CETAK ULANG (#${tx.idPenjual})`,
+    isAdditional: false
+  });
   openModal('receipt');
 }
 
