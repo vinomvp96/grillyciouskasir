@@ -451,7 +451,7 @@
       <div class="p-4 bg-[var(--card)] border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-bold">Katalog Menu, Urutan Posisi &amp; Alur Stok Harian</h2>
-          <p class="text-xs text-[var(--muted-foreground)]">Pindah posisi kategori &amp; menu, hapus kategori/menu, serta catat alur stok berdasarkan tanggal</p>
+          <p class="text-xs text-[var(--muted-foreground)]">Urutan kategori, posisi menu, &amp; alur stok harian otomatis tersinkron dengan Google Sheets</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button onclick="openStockMovementModal()" class="px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer flex items-center gap-1.5 shadow-xs">
@@ -460,8 +460,8 @@
           <button onclick="openAddProductModal()" class="px-3.5 py-2 text-xs font-bold rounded-xl bg-[var(--primary)] text-white hover:opacity-90 cursor-pointer flex items-center gap-1.5 shadow-xs">
             <span>+ Menu &amp; Kategori</span>
           </button>
-          <button onclick="syncFromGoogleSheets(true)" class="px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--border)] hover:bg-[var(--content)] cursor-pointer">
-            Sync Sheets
+          <button onclick="syncFromGoogleSheets(true)" class="px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--border)] hover:bg-[var(--content)] cursor-pointer flex items-center gap-1.5">
+            <span>🔄 Sync Sheets</span>
           </button>
         </div>
       </div>
@@ -474,7 +474,7 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">🗂️ Atur Urutan &amp; Hapus Kategori Menu</h3>
-                <p class="text-[11px] text-[var(--muted-foreground)]">Gunakan panah ◀ / ▶ untuk memindahkan posisi tab kategori di kasir, atau klik 🗑️ untuk menghapus kategori (PIN Admin)</p>
+                <p class="text-[11px] text-[var(--muted-foreground)]">Gunakan panah ◀ / ▶ untuk memindahkan posisi tab kategori di kasir (otomatis sync ke sheet KATEGORI), atau klik 🗑️ untuk menghapus (PIN Admin)</p>
               </div>
               <button onclick="openAddCategoryOnlyModal()" class="px-3 py-1.5 rounded-xl border border-[var(--border)] hover:border-[var(--primary)] text-xs font-bold cursor-pointer self-start sm:self-auto">
                 + Tambah Kategori
@@ -487,7 +487,7 @@
           <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-xs">
             <div class="px-4 py-3 bg-[var(--content)] border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h3 class="text-xs font-bold uppercase tracking-wider">🍽️ Daftar Semua Menu (Tarik Baris atau Klik ▲ / ▼ untuk Pindah Posisi)</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider">🍽️ Daftar Semua Menu (Tarik Baris atau Klik ▲ / ▼ untuk Pindah Posisi &amp; Sync ke Sheets)</h3>
               </div>
               <input id="stockFilterInput" type="text" placeholder="Filter nama menu..." oninput="renderStockTable()"
                 class="px-3 py-1.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--card)] w-full sm:w-56" />
@@ -515,7 +515,7 @@
             <div class="px-4 py-3 bg-[var(--content)] border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider">📅 Riwayat Alur Stok Berdasarkan Tanggal</h3>
-                <p class="text-[11px] text-[var(--muted-foreground)]">Mencatat stok masuk (+), keluar (-), &amp; terjual POS per tanggal, sinkron otomatis dengan sheet <strong>ARUS STOCK</strong></p>
+                <p class="text-[11px] text-[var(--muted-foreground)]">Mencatat stok masuk (+), keluar (-), &amp; terjual POS per tanggal, sinkron otomatis dengan sheet <strong>ARUS STOCK</strong> &amp; <strong>STOCK</strong></p>
               </div>
               <div class="flex items-center gap-2">
                 <input id="stockLogDateFilter" type="date" onchange="renderStockLogsTable()"
@@ -783,7 +783,7 @@
               <span class="text-lg">📊</span>
               <div>
                 <h3 class="text-sm font-bold">Integrasi Google Spreadsheet</h3>
-                <p class="text-[11px] text-[var(--muted-foreground)]">Menyimpan transaksi, komisi online, keterangan Device, Dual Payment, alur stok tanggal, &amp; closing shift</p>
+                <p class="text-[11px] text-[var(--muted-foreground)]">Menyimpan transaksi, komisi online, device, urutan menu &amp; kategori, alur stok tanggal, &amp; closing shift</p>
               </div>
             </div>
           </div>
@@ -814,7 +814,7 @@
 
             <textarea id="rawAppsScript" class="hidden">/**
  * ==============================================================================
- * GOOGLE APPS SCRIPT - KASIFY POS (V5.1 - KOMISI ONLINE & DEVICE AUDIT LOG)
+ * GOOGLE APPS SCRIPT - KASIFY POS (V5.2 - SYNC VIEW MENU, KATEGORI & STOK FULL)
  * ==============================================================================
  * Spreadsheet ID Target: 1sAFSiXcWta0ZXM5JgeZlYPPRMzk_TZyNpXQ6Gepv4T4
  */
@@ -839,6 +839,14 @@ function setupDatabase() {
     [1, 'NAMA TOKO', 'ALAMAT', 'NO TELP IG']
   ]);
   formatHeader(infoSheet.getRange('A1:D1'), '#DC2626');
+
+  // 1B. KATEGORI (URUTAN & IKON)
+  let catSheet = ss.getSheetByName('KATEGORI');
+  if (!catSheet) catSheet = ss.insertSheet('KATEGORI');
+  if (catSheet.getLastRow() === 0) {
+    catSheet.getRange(1, 1, 1, 3).setValues([['NAMA KATEGORI', 'IKON', 'URUTAN']]);
+    formatHeader(catSheet.getRange('A1:C1'), '#DC2626');
+  }
 
   const DEFAULT_ITEMS = [
     { sku: 'nama menu', nama: 'nama menu', category: 'category', price: 0, stock: 0 }
@@ -907,7 +915,7 @@ function setupDatabase() {
     formatHeader(arusSheet.getRange('L1:Q1'), '#0F172A');
   }
 
-  // 5. SHEET PENJUALAN (DENGAN KOLOM DEVICE & KOMISI ONLINE)
+  // 5. SHEET PENJUALAN
   let jualSheet = ss.getSheetByName('PENJUALAN');
   if (!jualSheet) jualSheet = ss.insertSheet('PENJUALAN');
   if (jualSheet.getLastRow() === 0) {
@@ -947,7 +955,7 @@ function setupDatabase() {
     formatHeader(shiftSheet.getRange('A1:S1'), '#0F172A');
   }
 
-  // 9. SHEET VOID & AUDIT LOG (DENGAN KOLOM DEVICE)
+  // 9. SHEET VOID & AUDIT LOG
   let voidSheet = ss.getSheetByName('VOID LOG');
   if (!voidSheet) voidSheet = ss.insertSheet('VOID LOG');
   if (voidSheet.getLastRow() === 0) {
@@ -972,7 +980,7 @@ function setupDatabase() {
   }
 
   SpreadsheetApp.flush();
-  SpreadsheetApp.getActiveSpreadsheet().toast('Database Kasir KASIFY POS V5.1 Berhasil Diinisialisasi!', 'Sukses', 5);
+  SpreadsheetApp.getActiveSpreadsheet().toast('Database Kasir KASIFY POS V5.2 Berhasil Diinisialisasi!', 'Sukses', 5);
 }
 
 function formatHeader(range, bgColor) {
@@ -985,11 +993,11 @@ function formatHeader(range, bgColor) {
 
 function checkDatabaseStatus() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const required = ['INFO TOKO', 'PRODUK', 'STOCK', 'ARUS STOCK', 'PENJUALAN', 'DETAIL PENJUALAN', 'KAS LACI', 'SHIFT CLOSING', 'VOID LOG', '1'];
+  const required = ['INFO TOKO', 'KATEGORI', 'PRODUK', 'STOCK', 'ARUS STOCK', 'PENJUALAN', 'DETAIL PENJUALAN', 'KAS LACI', 'SHIFT CLOSING', 'VOID LOG', '1'];
   const missing = required.filter(name => !ss.getSheetByName(name));
   const ui = SpreadsheetApp.getUi();
   if (missing.length === 0) {
-    ui.alert('Status Database: LENGKAP ✅', 'Semua sheet database KASIFY POS V5.1 sudah siap digunakan!', ui.ButtonSet.OK);
+    ui.alert('Status Database: LENGKAP ✅', 'Semua sheet database KASIFY POS V5.2 sudah siap digunakan!', ui.ButtonSet.OK);
   } else {
     ui.alert('Status Database: BELUM LENGKAP ⚠️', 'Sheet yang belum ada: ' + missing.join(', '), ui.ButtonSet.OK);
   }
@@ -1016,6 +1024,21 @@ function doGet(e) {
       }
     }
 
+    const catSheet = ss.getSheetByName('KATEGORI');
+    const categories = [];
+    if (catSheet && catSheet.getLastRow() > 1) {
+      const catData = catSheet.getDataRange().getValues();
+      const tempCats = [];
+      for (let i = 1; i < catData.length; i++) {
+        const name = String(catData[i][0] || '').trim();
+        const icon = String(catData[i][1] || '🍴').trim();
+        const order = Number(catData[i][2]) || i;
+        if (name) tempCats.push({ id: name, name: name, icon: icon, order: order });
+      }
+      tempCats.sort((a, b) => a.order - b.order);
+      tempCats.forEach(c => categories.push({ id: c.id, name: c.name, icon: c.icon }));
+    }
+
     const stockSheet = ss.getSheetByName('STOCK');
     const stockMap = {};
     if (stockSheet) {
@@ -1039,7 +1062,7 @@ function doGet(e) {
         const sumKeluar = Number(arusData[i][14]) || 0;
         const sumPos = Number(arusData[i][15]) || 0;
         const sumSisa = arusData[i][16];
-        if (sumName && (sumMasuk !== 0 || sumKeluar !== 0 || sumPos !== 0)) {
+        if (sumName && (sumMasuk !== 0 || sumKeluar !== 0 || sumPos !== 0) && stockMap[sumName] === undefined) {
           stockMap[sumName] = typeof sumSisa === 'number' ? sumSisa : (parseInt(sumSisa) || 0);
         }
       }
@@ -1112,6 +1135,7 @@ function doGet(e) {
     return ContentService.createTextOutput(JSON.stringify({
       success: true,
       storeInfo: storeInfo,
+      categories: categories,
       products: products,
       stockLogs: stockLogs,
       nextIdPenjual: lastId + 1,
@@ -1142,6 +1166,124 @@ function doPost(e) {
     }
 
     if (!payload) throw new Error('Payload kosong');
+
+    // ACTION 0A: SYNC KATEGORI (URUTAN, TAMBAH, HAPUS)
+    if (payload.action === 'SYNC_CATEGORIES' && Array.isArray(payload.categories)) {
+      let catSheet = ss.getSheetByName('KATEGORI');
+      if (!catSheet) {
+        catSheet = ss.insertSheet('KATEGORI');
+      }
+      catSheet.clear();
+      const rows = [['NAMA KATEGORI', 'IKON', 'URUTAN']];
+      payload.categories.forEach((c, idx) => {
+        rows.push([String(c.name || c.id), String(c.icon || '🍴'), idx + 1]);
+      });
+      catSheet.getRange(1, 1, rows.length, 3).setValues(rows);
+      formatHeader(catSheet.getRange('A1:C1'), '#DC2626');
+
+      if (payload.reassignedFrom && payload.reassignedTo) {
+        const prodSheet = ss.getSheetByName('PRODUK');
+        if (prodSheet && prodSheet.getLastRow() > 1) {
+          const pVals = prodSheet.getDataRange().getValues();
+          for (let r = 1; r < pVals.length; r++) {
+            if (String(pVals[r][4] || '').trim() === String(payload.reassignedFrom).trim()) {
+              prodSheet.getRange(r + 1, 5).setValue(payload.reassignedTo);
+            }
+          }
+        }
+      }
+
+      return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        message: 'Kategori berhasil disinkronkan'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // ACTION 0B: REORDER PRODUK (POSISI MENU DI PRODUK & STOCK)
+    if (payload.action === 'REORDER_PRODUCTS' && Array.isArray(payload.order)) {
+      const orderList = payload.order;
+
+      const prodSheet = ss.getSheetByName('PRODUK');
+      if (prodSheet && prodSheet.getLastRow() > 1) {
+        const lastProdRow = prodSheet.getLastRow();
+        const existingProd = prodSheet.getRange(2, 1, lastProdRow - 1, 5).getValues();
+        const usedIndices = new Set();
+        const sortedProd = [];
+
+        orderList.forEach(item => {
+          const tSku = String(item.sku || '').trim().toLowerCase();
+          const tNama = String(item.nama || '').trim().toLowerCase();
+          const foundIdx = existingProd.findIndex((row, idx) => {
+            if (usedIndices.has(idx)) return false;
+            const rSku = String(row[0] || '').trim().toLowerCase();
+            const rNama = String(row[1] || '').trim().toLowerCase();
+            return (tSku && rSku === tSku) || (tNama && rNama === tNama);
+          });
+          if (foundIdx !== -1) {
+            usedIndices.add(foundIdx);
+            sortedProd.push(existingProd[foundIdx]);
+          }
+        });
+
+        existingProd.forEach((row, idx) => {
+          if (!usedIndices.has(idx)) sortedProd.push(row);
+        });
+
+        const finalProd = sortedProd.map((row, idx) => {
+          const rowNum = idx + 2;
+          return [
+            row[0],
+            row[1],
+            Number(row[2]) || 0,
+            `=SUMIF('DETAIL PENJUALAN'!$C:$C; B${rowNum}; 'DETAIL PENJUALAN'!$D:$D)`,
+            row[4]
+          ];
+        });
+        if (finalProd.length > 0) {
+          prodSheet.getRange(2, 1, finalProd.length, 5).setValues(finalProd);
+        }
+      }
+
+      const stockSheet = ss.getSheetByName('STOCK');
+      if (stockSheet && stockSheet.getLastRow() > 2) {
+        const lastStockRow = stockSheet.getLastRow();
+        const existingStock = stockSheet.getRange(3, 1, lastStockRow - 2, 37).getValues();
+        const usedStockIdx = new Set();
+        const sortedStock = [];
+
+        orderList.forEach(item => {
+          const tNama = String(item.nama || item.sku || '').trim().toLowerCase();
+          const foundIdx = existingStock.findIndex((row, idx) => {
+            if (usedStockIdx.has(idx)) return false;
+            return String(row[0] || '').trim().toLowerCase() === tNama;
+          });
+          if (foundIdx !== -1) {
+            usedStockIdx.add(foundIdx);
+            sortedStock.push(existingStock[foundIdx]);
+          }
+        });
+
+        existingStock.forEach((row, idx) => {
+          if (!usedStockIdx.has(idx)) sortedStock.push(row);
+        });
+
+        const finalStock = sortedStock.map((row, idx) => {
+          const rowNum = idx + 3;
+          const newRow = row.slice();
+          newRow[2] = `=SUMIF('DETAIL PENJUALAN'!$C:$C; A${rowNum}; 'DETAIL PENJUALAN'!$D:$D)`;
+          newRow[4] = `=F${rowNum}+SUM(G${rowNum}:AK${rowNum})-C${rowNum}`;
+          return newRow;
+        });
+        if (finalStock.length > 0) {
+          stockSheet.getRange(3, 1, finalStock.length, 37).setValues(finalStock);
+        }
+      }
+
+      return ContentService.createTextOutput(JSON.stringify({
+        success: true,
+        message: 'Urutan menu berhasil disinkronkan ke Sheets'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
 
     // ACTION 1: TAMBAH MENU BARU
     if (payload.action === 'ADD_PRODUCT' && payload.product) {
@@ -1214,7 +1356,7 @@ function doPost(e) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
-    // ACTION 1E: ARUS STOCK MASUK & KELUAR BERDASARKAN TANGGAL
+    // ACTION 1E: ARUS STOCK MASUK & KELUAR BERDASARKAN TANGGAL (SYNC ARUS STOCK + STOCK)
     if (payload.action === 'STOCK_MOVEMENT' && payload.log) {
       const lg = payload.log;
       const arusSheet = getOrCreateArusStockSheet(ss);
@@ -1236,9 +1378,12 @@ function doPost(e) {
         lg.cashier || ''
       ]]);
 
+      ensureArusSummaryRow(arusSheet, lg.nama, '');
+      updateStockSheetByDate(ss, lg.nama, lg.date, isIn ? qtyAbs : -qtyAbs);
+
       return ContentService.createTextOutput(JSON.stringify({
         success: true,
-        message: 'Arus stock tanggal tercatat'
+        message: 'Arus stock tanggal tercatat & tersinkron ke sheet STOCK'
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
@@ -1254,16 +1399,20 @@ function doPost(e) {
         }
       }
 
-      const signedQty = lg.type === 'IN' ? Math.abs(Number(lg.qty) || 0) : -Math.abs(Number(lg.qty) || 0);
+      const qtyAbs = Math.abs(Number(lg.qty) || 0);
+      const reverseDelta = lg.type === 'IN' ? -qtyAbs : qtyAbs;
+      updateStockSheetByDate(ss, lg.nama, lg.date, reverseDelta);
+
+      const signedQty = lg.type === 'IN' ? qtyAbs : -qtyAbs;
       appendAuditLog(ss, payload.time || '', 'HAPUS LOG STOK', `${lg.nama} (${lg.date})`, signedQty, payload.reason || 'Hapus log stok', payload.cashier || '', '', payload.device || '');
 
       return ContentService.createTextOutput(JSON.stringify({
         success: true,
-        message: 'Log stok berhasil dihapus'
+        message: 'Log stok berhasil dihapus & sheet STOCK disesuaikan'
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
-    // ACTION 1C: VOID TRANSAKSI (DENGAN KETERANGAN DEVICE)
+    // ACTION 1C: VOID TRANSAKSI
     if (payload.action === 'VOID_TRANSACTION' && payload.voidData) {
       const v = payload.voidData;
       const targetId = String(v.idPenjual);
@@ -1441,7 +1590,7 @@ function doPost(e) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
-    // ACTION 4: TRANSAKSI PENJUALAN (DENGAN DEVICE & KOMISI ONLINE)
+    // ACTION 4: TRANSAKSI PENJUALAN
     if (!payload.transaction || !payload.items || !payload.items.length) {
       throw new Error('Payload transaksi tidak valid atau item kosong');
     }
@@ -1575,6 +1724,7 @@ function doPost(e) {
     });
     if (arusRows.length > 0) {
       arusSheet.getRange(startArusRow, 1, arusRows.length, 10).setValues(arusRows);
+      items.forEach(item => ensureArusSummaryRow(arusSheet, item.nama, ''));
     }
 
     return ContentService.createTextOutput(JSON.stringify({
@@ -1593,6 +1743,53 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function updateStockSheetByDate(ss, itemName, dateStr, deltaQty) {
+  const stockSheet = ss.getSheetByName('STOCK');
+  if (!stockSheet || !itemName || !dateStr || !deltaQty) return;
+  const parts = String(dateStr).split('-');
+  if (parts.length < 3) return;
+  const dayNum = parseInt(parts[2], 10);
+  if (isNaN(dayNum) || dayNum < 1 || dayNum > 31) return;
+
+  const colIndex = 6 + dayNum;
+  const lastRow = stockSheet.getLastRow();
+  if (lastRow < 3) return;
+
+  const targetName = String(itemName).trim().toLowerCase();
+  const names = stockSheet.getRange(3, 1, lastRow - 2, 1).getValues();
+  for (let i = 0; i < names.length; i++) {
+    if (String(names[i][0] || '').trim().toLowerCase() === targetName) {
+      const cell = stockSheet.getRange(3 + i, colIndex);
+      const cur = Number(cell.getValue()) || 0;
+      cell.setValue(cur + deltaQty);
+      break;
+    }
+  }
+}
+
+function ensureArusSummaryRow(arusSheet, itemName, category) {
+  if (!arusSheet || !itemName) return;
+  const colL = arusSheet.getRange('L:L').getValues();
+  const target = String(itemName).trim().toLowerCase();
+  let lastFilled = 1;
+  for (let i = 1; i < colL.length; i++) {
+    const val = String(colL[i][0] || '').trim();
+    if (val) {
+      lastFilled = i + 1;
+      if (val.toLowerCase() === target) return;
+    }
+  }
+  const r = lastFilled + 1;
+  arusSheet.getRange(r, 12, 1, 6).setValues([[
+    itemName,
+    category || '',
+    `=SUMIF($D$2:$D; L${r}; $F$2:$F)`,
+    `=SUMIFS($G$2:$G; $D$2:$D; L${r}; $E$2:$E; "STOK KELUAR (-)")`,
+    `=SUMIFS($G$2:$G; $D$2:$D; L${r}; $E$2:$E; "TERJUAL (POS)")`,
+    `=N${r}-O${r}-P${r}`
+  ]]);
 }
 
 function ensurePenjualanHeaders(jualSheet) {
@@ -1667,12 +1864,12 @@ function generateShortHex() {
             <!-- Panduan Apps Script -->
             <div class="mt-4 p-4 rounded-xl bg-[var(--content)] border border-[var(--card-border)] space-y-2.5">
               <div class="flex items-center justify-between">
-                <span class="font-bold text-[11px]">📜 Script Google Apps Script (Code.gs V5.1):</span>
+                <span class="font-bold text-[11px]">📜 Script Google Apps Script (Code.gs V5.2):</span>
                 <button onclick="copyAppsScriptCode()" class="px-3 py-1.5 text-[10px] font-semibold rounded-lg bg-[var(--primary)] text-white cursor-pointer hover:opacity-90 active:scale-95 shadow-xs">📋 Salin Kode Script Lengkap</button>
               </div>
               <div class="text-[11px] text-[var(--muted-foreground)] leading-relaxed space-y-1.5">
                 <p><strong>Langkah 1:</strong> Buka spreadsheet database kasir Anda (<a href="https://docs.google.com/spreadsheets/d/1sAFSiXcWta0ZXM5JgeZlYPPRMzk_TZyNpXQ6Gepv4T4/edit" target="_blank" class="text-[var(--link)] underline">Buka Spreadsheet</a>).</p>
-                <p><strong>Langkah 2:</strong> Klik menu <strong>Ekstensi &gt; Apps Script</strong>, paste kode baru V5.1 di atas, lalu simpan (Ctrl+S).</p>
+                <p><strong>Langkah 2:</strong> Klik menu <strong>Ekstensi &gt; Apps Script</strong>, paste kode baru V5.2 di atas, lalu simpan (Ctrl+S).</p>
                 <p><strong>Langkah 3:</strong> Klik <strong>Deploy &gt; Manage deployments &gt; Edit (ikon pensil) &gt; New version &gt; Deploy</strong>.</p>
               </div>
             </div>
@@ -2655,6 +2852,9 @@ let activeKitchenTicketData = null;
 let previewMode = 'receipt';
 let isNewCategoryMode = false;
 let nextIdPenjual = 581;
+let lastSyncTimestamp = 0;
+let reorderSyncTimer = null;
+let categorySyncTimer = null;
 
 const STORAGE_KEYS = {
   PRODUCTS: 'pos_products_v2',
@@ -3348,8 +3548,65 @@ function saveOpenTables() {
 }
 
 // ═══════════════════════════════════════════════════════
-// CATEGORY MANAGEMENT: REORDER, ADD & DELETE CATEGORY
+// CATEGORY MANAGEMENT: REORDER, ADD & DELETE CATEGORY (SYNCED)
 // ═══════════════════════════════════════════════════════
+function scheduleSyncCategoriesToSheets(extraPayload = {}) {
+  const apiUrl = getAppsScriptUrl();
+  if (!apiUrl) return;
+  clearTimeout(categorySyncTimer);
+  categorySyncTimer = setTimeout(async () => {
+    try {
+      updateSyncStatus('syncing', 'Sync Kategori...');
+      const resp = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'SYNC_CATEGORIES',
+          categories: categories,
+          ...extraPayload
+        })
+      });
+      const resJson = await resp.json();
+      if (resJson && resJson.success) {
+        updateSyncStatus('online', 'Sheets Terhubung');
+      } else {
+        updateSyncStatus('offline', 'Sync Gagal');
+      }
+    } catch (err) {
+      console.warn('Gagal sinkron kategori ke Sheets:', err);
+      updateSyncStatus('offline', 'Offline Cache');
+    }
+  }, 500);
+}
+
+function scheduleSyncProductOrderToSheets() {
+  const apiUrl = getAppsScriptUrl();
+  if (!apiUrl) return;
+  clearTimeout(reorderSyncTimer);
+  reorderSyncTimer = setTimeout(async () => {
+    try {
+      updateSyncStatus('syncing', 'Sync Urutan...');
+      const resp = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'REORDER_PRODUCTS',
+          order: products.map(p => ({ sku: p.sku, nama: p.nama }))
+        })
+      });
+      const resJson = await resp.json();
+      if (resJson && resJson.success) {
+        updateSyncStatus('online', 'Sheets Terhubung');
+      } else {
+        updateSyncStatus('offline', 'Sync Gagal');
+      }
+    } catch (err) {
+      console.warn('Gagal sinkron urutan menu ke Sheets:', err);
+      updateSyncStatus('offline', 'Offline Cache');
+    }
+  }, 600);
+}
+
 function openCategoryManagerModal() {
   renderCategoryManagement();
   openModal('category-manager');
@@ -3376,6 +3633,7 @@ function submitQuickCategory(e) {
   document.getElementById('quickCatNameInput').value = '';
   renderCategoryChips();
   renderCategoryManagement();
+  scheduleSyncCategoriesToSheets();
   showToast(`Kategori "${name}" berhasil ditambahkan`, 'success');
 }
 
@@ -3390,6 +3648,7 @@ function moveCategory(index, direction) {
   saveCategories();
   renderCategoryChips();
   renderCategoryManagement();
+  scheduleSyncCategoriesToSheets();
 }
 
 function requestDeleteCategory(catId) {
@@ -3433,6 +3692,7 @@ function executeDeleteCategory(catId, reason) {
   renderCategoryManagement();
   renderProductGrid();
   renderStockTable();
+  scheduleSyncCategoriesToSheets({ reassignedFrom: catId, reassignedTo: fallbackCat });
   showToast(`Kategori "${cat.name}" dihapus. Menu dipindah ke "${fallbackCat}".`, 'success');
 }
 
@@ -3488,7 +3748,7 @@ function renderCategoryManagement() {
 }
 
 // ═══════════════════════════════════════════════════════
-// MENU POSITION REORDERING (UP/DOWN & DRAG-AND-DROP)
+// MENU POSITION REORDERING (UP/DOWN & DRAG-AND-DROP + SYNC)
 // ═══════════════════════════════════════════════════════
 function moveProductPosition(index, direction) {
   const targetIndex = index + direction;
@@ -3501,6 +3761,7 @@ function moveProductPosition(index, direction) {
   saveLocalProducts();
   renderStockTable();
   renderProductGrid();
+  scheduleSyncProductOrderToSheets();
 }
 
 function handleProductDragStart(e, index) {
@@ -3529,7 +3790,8 @@ function handleProductDrop(e, targetIndex) {
   saveLocalProducts();
   renderStockTable();
   renderProductGrid();
-  showToast(`Posisi "${movedItem.nama}" dipindahkan`, 'info');
+  scheduleSyncProductOrderToSheets();
+  showToast(`Posisi "${movedItem.nama}" dipindahkan & disinkronkan`, 'info');
 }
 
 // ═══════════════════════════════════════════════════════
@@ -3585,7 +3847,7 @@ async function submitStockMovement(e) {
   if (currentStockMoveType === 'IN') {
     prod.stock = (Number(prod.stock) || 0) + qty;
   } else {
-    prod.stock = Math.max(0, (Number(prod.stock) || 0) - qty);
+    prod.stock = (Number(prod.stock) || 0) - qty;
   }
   saveLocalProducts();
 
@@ -3596,6 +3858,7 @@ async function submitStockMovement(e) {
     nama: prod.nama,
     type: currentStockMoveType,
     qty: qty,
+    sisa: prod.stock,
     note: note,
     cashier: activeShift ? activeShift.cashier : 'Admin',
     createdAt: formatNowIndonesian()
@@ -3615,7 +3878,8 @@ async function submitStockMovement(e) {
   const apiUrl = getAppsScriptUrl();
   if (apiUrl) {
     try {
-      await fetch(apiUrl, {
+      updateSyncStatus('syncing', 'Sync Stok...');
+      const resp = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
@@ -3623,8 +3887,13 @@ async function submitStockMovement(e) {
           log: logEntry
         })
       });
+      const resJson = await resp.json();
+      if (resJson && resJson.success) {
+        updateSyncStatus('online', 'Sheets Terhubung');
+      }
     } catch (err) {
       console.warn('Gagal kirim log stok ke Sheets:', err);
+      updateSyncStatus('offline', 'Offline Cache');
     }
   }
 }
@@ -3650,7 +3919,7 @@ async function executeDeleteStockLog(logId, reason) {
   const prod = products.find(p => p.sku === lg.sku || p.nama === lg.nama);
   if (prod) {
     if (lg.type === 'IN') {
-      prod.stock = Math.max(0, (Number(prod.stock) || 0) - Number(lg.qty));
+      prod.stock = (Number(prod.stock) || 0) - Number(lg.qty);
     } else {
       prod.stock = (Number(prod.stock) || 0) + Number(lg.qty);
     }
@@ -5078,6 +5347,7 @@ async function submitNewProduct(e) {
   }
 
   let finalCategory = '';
+  let createdNewCategory = false;
   if (isNewCategoryMode) {
     const newCatName = document.getElementById('newCatName').value.trim();
     const newCatIcon = document.getElementById('newCatIcon').value.trim() || '🍴';
@@ -5089,6 +5359,7 @@ async function submitNewProduct(e) {
     if (!categories.some(c => c.id.toLowerCase() === newCatName.toLowerCase())) {
       categories.push({ id: newCatName, name: newCatName, icon: newCatIcon });
       saveCategories();
+      createdNewCategory = true;
     }
   } else {
     finalCategory = document.getElementById('newProdCategorySelect').value || 'Umum';
@@ -5117,6 +5388,10 @@ async function submitNewProduct(e) {
   renderStockTable();
   closeModal('add-product');
   showToast(`Menu "${nama}" ditambahkan ke kategori ${finalCategory}`, 'success');
+
+  if (createdNewCategory) {
+    scheduleSyncCategoriesToSheets();
+  }
 
   const apiUrl = getAppsScriptUrl();
   if (apiUrl) {
@@ -5187,7 +5462,7 @@ async function executeDeleteProduct(sku, reason) {
 }
 
 // ═══════════════════════════════════════════════════════
-// GOOGLE SHEETS SYNC (BIDIRECTIONAL)
+// GOOGLE SHEETS SYNC (BIDIRECTIONAL FULL SYNC)
 // ═══════════════════════════════════════════════════════
 async function syncFromGoogleSheets(manualTrigger = false) {
   const apiUrl = getAppsScriptUrl();
@@ -5206,6 +5481,8 @@ async function syncFromGoogleSheets(manualTrigger = false) {
     const data = await response.json();
 
     if (data && data.success) {
+      lastSyncTimestamp = Date.now();
+
       if (data.storeInfo && data.storeInfo.nama) {
         const currentStore = getStoreConfig();
         const updatedStore = {
@@ -5226,8 +5503,15 @@ async function syncFromGoogleSheets(manualTrigger = false) {
         try { localStorage.setItem(STORAGE_KEYS.NEXT_ID, nextIdPenjual); } catch (e) {}
       }
 
+      if (Array.isArray(data.categories) && data.categories.length > 0) {
+        categories = data.categories.map(c => ({
+          id: c.id || c.name,
+          name: c.name || c.id,
+          icon: c.icon || inferCategoryIcon(c.name || c.id)
+        }));
+      }
+
       if (Array.isArray(data.products) && data.products.length > 0) {
-        const existingPosMap = new Map(products.map((p, i) => [p.sku, i]));
         const syncedProducts = data.products.map(p => {
           const catName = (p.category && p.category.trim()) ? p.category.trim() : inferCategory(p.nama);
           if (!categories.some(c => c.id.toLowerCase() === catName.toLowerCase())) {
@@ -5242,12 +5526,6 @@ async function syncFromGoogleSheets(manualTrigger = false) {
           };
         });
 
-        syncedProducts.sort((a, b) => {
-          const idxA = existingPosMap.has(a.sku) ? existingPosMap.get(a.sku) : 9999;
-          const idxB = existingPosMap.has(b.sku) ? existingPosMap.get(b.sku) : 9999;
-          return idxA - idxB;
-        });
-
         products = syncedProducts;
         saveCategories();
         saveLocalProducts();
@@ -5255,6 +5533,10 @@ async function syncFromGoogleSheets(manualTrigger = false) {
         renderCategoryManagement();
         renderProductGrid();
         renderStockTable();
+      } else if (Array.isArray(data.categories) && data.categories.length > 0) {
+        saveCategories();
+        renderCategoryChips();
+        renderCategoryManagement();
       }
 
       if (Array.isArray(data.stockLogs)) {
@@ -5264,7 +5546,7 @@ async function syncFromGoogleSheets(manualTrigger = false) {
       }
 
       updateSyncStatus('online', 'Sheets Terhubung');
-      if (manualTrigger) showToast('Katalog & stok berhasil diperbarui dari Sheets!', 'success');
+      if (manualTrigger) showToast('Katalog, urutan, kategori & stok berhasil disinkronkan dari Sheets!', 'success');
     } else {
       throw new Error(data.error || 'Respons server tidak valid');
     }
@@ -5845,7 +6127,7 @@ async function processTransaction(shouldPrint = true) {
   txItems.forEach(item => {
     const prod = products.find(p => p.sku === item.sku);
     if (prod) {
-      prod.stock = Math.max(0, (prod.stock || 0) - item.qty);
+      prod.stock = (Number(prod.stock) || 0) - item.qty;
     }
   });
   saveLocalProducts();
@@ -6028,7 +6310,7 @@ async function executeVoidTransaction(idPenjual, reason) {
 }
 
 // ═══════════════════════════════════════════════════════
-// CHANGE PAYMENT METHOD (ADMIN PIN PROTECTED - SAME AS VOID)
+// CHANGE PAYMENT METHOD (ADMIN PIN PROTECTED)
 // ═══════════════════════════════════════════════════════
 let pendingPaymentChange = null;
 
@@ -6877,7 +7159,7 @@ async function testSpreadsheetConnection() {
 
 function copyAppsScriptCode() {
   const code = document.getElementById('rawAppsScript').value;
-  copyTextAndToast(code, 'Kode Google Apps Script V5.1 berhasil disalin!');
+  copyTextAndToast(code, 'Kode Google Apps Script V5.2 berhasil disalin!');
 }
 
 // ═══════════════════════════════════════════════════════
@@ -6905,6 +7187,9 @@ function switchView(viewName) {
     renderCategoryManagement();
     renderStockTable();
     renderStockLogsTable();
+    if (getAppsScriptUrl() && Date.now() - lastSyncTimestamp > 5000) {
+      syncFromGoogleSheets(false);
+    }
   }
   if (viewName === 'settings') {
     updateLocalCacheSizeBadge();
