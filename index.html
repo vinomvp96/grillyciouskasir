@@ -6,52 +6,54 @@
   <title>KASIFY POS - Sistem Kasir</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>tailwind.config = { darkMode: "class" };</script>
   <style>
     :root {
-      --background: #e6effa;
-      --foreground: #0f172a;
-      --card: rgba(255, 255, 255, 0.78);
+      --background: #eaf4f0;
+      --foreground: #091e17;
+      --card: rgba(255, 255, 255, 0.8);
       --card-solid: rgba(255, 255, 255, 0.96);
-      --card-border: rgba(15, 23, 42, 0.1);
-      --content: rgba(241, 245, 249, 0.88);
-      --border: rgba(15, 23, 42, 0.14);
-      --primary: #007aff;
-      --primary-hover: #0062cc;
+      --card-border: rgba(16, 185, 129, 0.14);
+      --content: rgba(236, 253, 245, 0.72);
+      --border: rgba(16, 185, 129, 0.18);
+      --primary: #10b981;
+      --primary-hover: #059669;
       --primary-foreground: #ffffff;
-      --muted-foreground: #475569;
-      --placeholder: #94a3b8;
-      --link: #007aff;
+      --muted-foreground: #476359;
+      --placeholder: #7a948b;
+      --link: #059669;
       --success: #16a34a;
       --warning: #d97706;
       --error: #dc2626;
+      --accent-purple: #8b7cf6;
       --receipt-font-size: 11px;
-      --glass-shadow: 0 10px 32px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.88);
-      --glass-modal-shadow: 0 24px 60px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --glass-shadow: 0 10px 32px rgba(9, 30, 23, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --glass-modal-shadow: 0 24px 60px rgba(9, 30, 23, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.92);
       color-scheme: light;
     }
 
     html.dark {
-      --background: #101114;
-      --foreground: #f4f4f5;
-      --card: rgba(255, 255, 255, 0.06);
-      --card-solid: rgba(22, 22, 26, 0.96);
-      --card-border: rgba(255, 255, 255, 0.12);
-      --content: rgba(255, 255, 255, 0.08);
-      --border: rgba(255, 255, 255, 0.14);
-      --primary: #ffffff;
-      --primary-hover: #e4e4e7;
-      --primary-foreground: #09090b;
-      --muted-foreground: #a1a1aa;
-      --placeholder: #71717a;
-      --link: #fbbf24;
-      --success: #4ade80;
+      --background: #0a110f;
+      --foreground: #f2fbf7;
+      --card: rgba(22, 36, 32, 0.56);
+      --card-solid: rgba(14, 24, 21, 0.96);
+      --card-border: rgba(255, 255, 255, 0.085);
+      --content: rgba(255, 255, 255, 0.055);
+      --border: rgba(255, 255, 255, 0.1);
+      --primary: #3ecf9a;
+      --primary-hover: #2eb886;
+      --primary-foreground: #062118;
+      --muted-foreground: #8ea99f;
+      --placeholder: #5f7a70;
+      --link: #4ade9c;
+      --success: #3ecf9a;
       --warning: #fbbf24;
-      --error: #f87171;
-      --glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      --glass-modal-shadow: 0 28px 64px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      --error: #fb7185;
+      --accent-purple: #8f80ff;
+      --glass-shadow: 0 18px 42px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --glass-modal-shadow: 0 28px 64px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.12);
       color-scheme: dark;
     }
 
@@ -63,16 +65,16 @@
     html, body {
       background-color: var(--background);
       color: var(--foreground);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, Segoe UI, Roboto, sans-serif;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, system-ui, Segoe UI, Roboto, sans-serif;
       overscroll-behavior-y: none;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
       height: 100%;
       overflow: hidden;
     }
 
     h1, h2, h3, .font-display {
-      font-family: 'Poppins', 'Inter', system-ui, sans-serif;
-      letter-spacing: -0.02em;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      letter-spacing: -0.025em;
     }
 
     body::before {
@@ -84,130 +86,142 @@
       transform: translate3d(0, 0, 0);
       will-change: transform;
       background-image:
-        radial-gradient(at 10% 10%, rgba(14, 165, 233, 0.28) 0px, transparent 50%),
-        radial-gradient(at 88% 12%, rgba(99, 102, 241, 0.24) 0px, transparent 48%),
-        radial-gradient(at 82% 85%, rgba(16, 185, 129, 0.2) 0px, transparent 50%),
-        radial-gradient(at 18% 85%, rgba(244, 114, 182, 0.16) 0px, transparent 48%);
+        radial-gradient(at 88% 12%, rgba(62, 207, 154, 0.25) 0px, transparent 50%),
+        radial-gradient(at 12% 14%, rgba(16, 185, 129, 0.18) 0px, transparent 48%),
+        radial-gradient(at 80% 88%, rgba(139, 124, 246, 0.14) 0px, transparent 48%),
+        radial-gradient(at 18% 84%, rgba(52, 211, 153, 0.16) 0px, transparent 50%);
     }
 
     html.dark body::before {
       background-image:
-        radial-gradient(at 35% 18%, rgba(180, 120, 80, 0.16) 0px, transparent 52%),
-        radial-gradient(at 85% 20%, rgba(120, 115, 130, 0.14) 0px, transparent 48%),
-        radial-gradient(at 78% 85%, rgba(90, 95, 110, 0.12) 0px, transparent 50%),
-        radial-gradient(at 14% 82%, rgba(60, 55, 65, 0.18) 0px, transparent 52%);
+        radial-gradient(at 86% 14%, rgba(56, 196, 145, 0.24) 0px, transparent 52%),
+        radial-gradient(at 18% 16%, rgba(22, 110, 84, 0.18) 0px, transparent 48%),
+        radial-gradient(at 78% 86%, rgba(26, 128, 96, 0.16) 0px, transparent 50%),
+        radial-gradient(at 12% 84%, rgba(139, 124, 246, 0.07) 0px, transparent 48%);
     }
 
     .ios-glass {
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.54) 55%, rgba(236, 244, 255, 0.72) 100%);
-      backdrop-filter: blur(20px) saturate(185%);
-      -webkit-backdrop-filter: blur(20px) saturate(185%);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.58) 55%, rgba(236, 253, 245, 0.72) 100%);
+      backdrop-filter: blur(22px) saturate(175%);
+      -webkit-backdrop-filter: blur(22px) saturate(175%);
       border-color: rgba(255, 255, 255, 0.78) !important;
       box-shadow:
-        0 10px 28px -6px rgba(15, 23, 42, 0.12),
-        0 2px 6px rgba(56, 189, 248, 0.12),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
-        inset 0 -1.5px 2px rgba(148, 163, 184, 0.22);
+        0 10px 28px -6px rgba(9, 30, 23, 0.1),
+        0 2px 6px rgba(16, 185, 129, 0.08),
+        inset 0 1px 1px rgba(255, 255, 255, 0.92);
       transform: translate3d(0, 0, 0);
       backface-visibility: hidden;
       contain: layout style;
     }
 
     html.dark .ios-glass {
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.07) 100%);
-      border-color: rgba(255, 255, 255, 0.16) !important;
+      background: linear-gradient(155deg, rgba(28, 46, 40, 0.62) 0%, rgba(15, 26, 23, 0.54) 60%, rgba(22, 38, 33, 0.58) 100%);
+      border-color: rgba(255, 255, 255, 0.085) !important;
       box-shadow:
-        0 14px 32px -6px rgba(0, 0, 0, 0.55),
-        0 1px 8px rgba(251, 191, 36, 0.06),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.24),
-        inset 0 -1.5px 2px rgba(0, 0, 0, 0.35);
+        0 18px 38px -8px rgba(0, 0, 0, 0.58),
+        0 1px 12px rgba(62, 207, 154, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.11),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.35);
     }
 
     .ios-glass-strong {
-      background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 251, 255, 0.92) 100%);
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 252, 248, 0.94) 100%);
       color: var(--foreground);
-      backdrop-filter: blur(26px) saturate(190%);
-      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
       border-color: rgba(255, 255, 255, 0.85) !important;
       box-shadow:
-        0 24px 60px rgba(15, 23, 42, 0.18),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-        inset 0 -1.5px 2px rgba(148, 163, 184, 0.18);
+        0 24px 60px rgba(9, 30, 23, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.98);
       transform: translate3d(0, 0, 0);
       backface-visibility: hidden;
     }
 
     html.dark .ios-glass-strong {
-      background: linear-gradient(160deg, rgba(34, 34, 40, 0.95) 0%, rgba(20, 20, 24, 0.96) 100%);
-      border-color: rgba(255, 255, 255, 0.18) !important;
+      background: linear-gradient(160deg, rgba(19, 33, 29, 0.96) 0%, rgba(11, 20, 17, 0.97) 100%);
+      border-color: rgba(255, 255, 255, 0.12) !important;
       box-shadow:
-        0 28px 64px rgba(0, 0, 0, 0.72),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.2),
-        inset 0 -1.5px 2px rgba(0, 0, 0, 0.45);
+        0 28px 64px rgba(0, 0, 0, 0.76),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.45);
     }
 
     .liquid-pill {
-      background: linear-gradient(165deg, rgba(255, 255, 255, 0.88) 0%, rgba(241, 245, 249, 0.62) 60%, rgba(224, 242, 254, 0.72) 100%);
-      backdrop-filter: blur(16px) saturate(180%);
-      -webkit-backdrop-filter: blur(16px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.82);
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.88) 0%, rgba(236, 253, 245, 0.65) 100%);
+      backdrop-filter: blur(16px) saturate(170%);
+      -webkit-backdrop-filter: blur(16px) saturate(170%);
+      border: 1px solid rgba(16, 185, 129, 0.18);
       box-shadow:
-        0 6px 16px -4px rgba(15, 23, 42, 0.12),
-        0 2px 6px rgba(56, 189, 248, 0.14),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-        inset 0 -1.5px 2px rgba(148, 163, 184, 0.25);
+        0 6px 16px -4px rgba(9, 30, 23, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
     }
 
     html.dark .liquid-pill {
-      background: linear-gradient(165deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.05) 60%, rgba(255, 255, 255, 0.09) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.035) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.095);
       box-shadow:
-        0 8px 18px -4px rgba(0, 0, 0, 0.5),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.26),
-        inset 0 -1.5px 2px rgba(0, 0, 0, 0.4);
+        0 8px 18px -4px rgba(0, 0, 0, 0.48),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
 
     html.dark #leftSidebar .liquid-pill-accent {
       background: #ffffff;
-      color: #09090b;
-      box-shadow: 0 8px 20px -4px rgba(255, 255, 255, 0.22);
+      color: #091410 !important;
+      border-color: #ffffff;
+      box-shadow: 0 8px 20px -4px rgba(255, 255, 255, 0.25);
     }
     .liquid-pill-accent {
-      background: linear-gradient(165deg, #38bdf8 0%, #0284c7 55%, #1d4ed8 100%);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.45);
+      background: linear-gradient(135deg, #4ae0aa 0%, #2fc48d 100%);
+      color: #052017 !important;
+      border: 1px solid rgba(255, 255, 255, 0.38);
       box-shadow:
-        0 8px 20px -4px rgba(2, 132, 199, 0.45),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
-        inset 0 -2px 3px rgba(0, 0, 0, 0.25);
+        0 8px 22px -4px rgba(62, 207, 154, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
     }
 
     .liquid-pill-success {
-      background: linear-gradient(165deg, #4ade80 0%, #16a34a 60%, #15803d 100%);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.45);
+      background: linear-gradient(135deg, #4ae0aa 0%, #10b981 100%);
+      color: #052017 !important;
+      border: 1px solid rgba(255, 255, 255, 0.38);
       box-shadow:
-        0 8px 20px -4px rgba(22, 163, 74, 0.42),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
-        inset 0 -2px 3px rgba(0, 0, 0, 0.25);
+        0 8px 20px -4px rgba(16, 185, 129, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .liquid-pill-purple {
+      background: linear-gradient(135deg, #9d90ff 0%, #7c6cf0 100%);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow:
+        0 8px 20px -4px rgba(139, 124, 246, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
     }
 
     .liquid-pill-danger {
-      background: linear-gradient(165deg, #fb7185 0%, #dc2626 55%, #991b1b 100%);
+      background: linear-gradient(135deg, #fb7185 0%, #e11d48 100%);
       color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.3);
       box-shadow:
-        0 8px 20px -4px rgba(220, 38, 38, 0.45),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.55),
-        inset 0 -2px 3px rgba(0, 0, 0, 0.25);
+        0 8px 20px -4px rgba(225, 29, 72, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+
+    .nexus-balance-card {
+      background: linear-gradient(135deg, rgba(62, 207, 154, 0.22) 0%, rgba(28, 92, 72, 0.42) 55%, rgba(16, 36, 30, 0.65) 100%);
+      border: 1px solid rgba(74, 222, 156, 0.24);
+      box-shadow: 0 10px 24px -6px rgba(16, 185, 129, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+    html:not(.dark) .nexus-balance-card {
+      background: linear-gradient(135deg, rgba(62, 207, 154, 0.2) 0%, rgba(16, 185, 129, 0.12) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      box-shadow: 0 8px 20px -6px rgba(16, 185, 129, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.7);
     }
 
     .liquid-badge {
-      border: 1px solid rgba(255, 255, 255, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.32);
       box-shadow:
         0 3px 8px -2px rgba(0, 0, 0, 0.15),
-        inset 0 1px 0 rgba(255, 255, 255, 0.65),
-        inset 0 -1px 1px rgba(0, 0, 0, 0.12);
+        inset 0 1px 0 rgba(255, 255, 255, 0.45);
     }
 
     .ios-spring {
@@ -415,7 +429,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-xs sm:text-sm font-extrabold tracking-tight leading-none truncate md:hidden" id="storeNameNavMobile">KASIFY POS</h1>
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[var(--link)] text-white dark:text-zinc-950 shadow-xs flex-shrink-0">KASIFY POS</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[var(--primary)] text-[var(--primary-foreground)] shadow-xs flex-shrink-0">KASIFY POS</span>
               <span class="hidden sm:inline text-xs font-bold truncate" id="storeNameNav">NAMA TOKO</span>
               <span id="syncPill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-[var(--success)] border border-emerald-500/20">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -435,7 +449,7 @@
           </button>
 
           <button onclick="openTablesModal()" id="headerTablesBtn"
-            class="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-xs font-bold rounded-full liquid-pill-accent hover:opacity-95 active:scale-95 ios-spring cursor-pointer"
+            class="flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-xs font-bold rounded-full liquid-pill-purple hover:opacity-95 active:scale-95 ios-spring cursor-pointer"
             title="Daftar Meja / Open Bill Dine-In">
             <span>🪑</span>
             <span class="hidden sm:inline">Open Table</span>
@@ -609,8 +623,8 @@
 
             <div class="border-t border-dashed border-[var(--border)] my-1"></div>
 
-            <div class="flex justify-between items-baseline pt-0.5">
-              <span class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Total Tagihan</span>
+            <div class="nexus-balance-card rounded-2xl px-3.5 py-2.5 flex justify-between items-center">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--foreground)]/80">Total Tagihan</span>
               <span id="calcGrandTotal" class="font-display text-xl font-extrabold text-[var(--link)]">Rp0</span>
             </div>
 
@@ -631,7 +645,7 @@
             </div>
 
             <button id="checkoutBtn" onclick="openPaymentModal()" disabled
-              class="w-full py-3 rounded-2xl liquid-pill-danger font-bold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 ios-spring active:scale-95">
+              class="w-full py-3 rounded-2xl liquid-pill-accent font-extrabold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 ios-spring active:scale-95">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
               <span>BAYAR SEKARANG (F4)</span>
             </button>
