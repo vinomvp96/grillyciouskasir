@@ -425,6 +425,9 @@
     #leftSidebar.sidebar-collapsed #sidebarLogoBtn { cursor: pointer; }
     #leftSidebar.sidebar-collapsed #sidebarLogoBtn:hover .sb-expand-overlay { opacity: 1; }
 
+    .cyber-scroll::-webkit-scrollbar { width: 5px; }
+    .cyber-scroll::-webkit-scrollbar-track { background: var(--content); }
+    .cyber-scroll::-webkit-scrollbar-thumb { background: var(--link); border-radius: 1px; }
     .scrollbar-hide::-webkit-scrollbar { display: none; }
     .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
     .safe-top { padding-top: max(env(safe-area-inset-top, 0px), 0px); }
@@ -662,7 +665,7 @@
                   <span>⚙️ Atur Kategori</span>
                 </button>
               </div>
-              <div class="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5" id="categoryChips"></div>
+              <div class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1 pb-0.5 cyber-scroll" id="categoryChips"></div>
             </div>
           </div>
 
