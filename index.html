@@ -695,6 +695,7 @@
               <button onclick="openShiftModal()" class="px-3.5 py-1.5 text-xs font-bold rounded-full liquid-pill-accent cursor-pointer">
                 🧾 Shift &amp; Closing
               </button>
+              <button onclick="syncFromGoogleSheets(true)" class="px-3 py-1.5 text-xs font-semibold rounded-full liquid-pill cursor-pointer flex items-center gap-1" title="Ambil riwayat terbaru dari Google Sheets">🔄 Sync Sheets</button>
               <button onclick="exportHistoryCSV()" class="px-3 py-1.5 text-xs font-semibold rounded-full liquid-pill cursor-pointer">Export CSV</button>
             </div>
           </div>
@@ -1404,13 +1405,137 @@ function doGet(e) {
       }
     }
 
+    const detailSheet = ss.getSheetByName('DETAIL PENJUALAN');
+    const detailMap = {};
+    if (detailSheet && detailSheet.getLastRow() > 1) {
+      const dData = detailSheet.getDataRange().getValues();
+      for (let i = 1; i < dData.length; i++) {
+        const txIdKey = String(dData[i][1] || '').trim();
+        if (!txIdKey) continue;
+        if (!detailMap[txIdKey]) detailMap[txIdKey] = [];
+        const qty = Number(dData[i][3]) || 1;
+        const price = Number(dData[i][4]) || 0;
+        const subtotal = Number(dData[i][7]) || (qty * price);
+        detailMap[txIdKey].push({
+          idDetail: String(dData[i][0] || ''),
+          idPenjual: parseInt(txIdKey) || txIdKey,
+          sku: String(dData[i][2] || '').trim(),
+          nama: String(dData[i][2] || '').trim(),
+          qty: qty,
+          price: price,
+          diskon: String(dData[i][5] || ''),
+          subtotal: subtotal
+        });
+      }
+    }
+
     const jualSheet = ss.getSheetByName('PENJUALAN');
     let lastId = 0;
-    if (jualSheet) {
-      const lastRow = jualSheet.getLastRow();
-      if (lastRow > 1) {
-        const val = jualSheet.getRange(lastRow, 1).getValue();
-        lastId = parseInt(val) || (lastRow - 1);
+    const transactionsList = [];
+    if (jualSheet && jualSheet.getLastRow() > 1) {
+      const jData = jualSheet.getDataRange().getValues();
+      const pad2 = n => String(n).padStart(2, '0');
+      const maxRows = 300;
+      const minIdx = Math.max(1, jData.length - maxRows);
+      for (let i = jData.length - 1; i >= 1; i--) {
+        const rawId = jData[i][0];
+        if (rawId === '' || rawId === null || rawId === undefined) continue;
+        const numId = parseInt(rawId);
+        const txId = isNaN(numId) ? String(rawId).trim() : numId;
+        if (!isNaN(numId) && numId > lastId) lastId = numId;
+
+        if (i < minIdx) continue;
+
+        const rawDate = jData[i][1];
+        let tglStr = '';
+        if (rawDate instanceof Date) {
+          tglStr = `${pad2(rawDate.getDate())}/${pad2(rawDate.getMonth() + 1)}/${rawDate.getFullYear()} ${pad2(rawDate.getHours())}.${pad2(rawDate.getMinutes())}.${pad2(rawDate.getSeconds())}`;
+        } else {
+          tglStr = String(rawDate || '').trim();
+        }
+
+        const totalBelanja = Number(jData[i][2]) || 0;
+        const metodeRaw = String(jData[i][3] || 'CASH').trim();
+        const metodeUpper = metodeRaw.toUpperCase();
+        const isVoid = metodeUpper === 'VOID';
+        let metodePembayaran = metodeUpper;
+        let splitCash = 0;
+        let splitQris = 0;
+
+        if (metodeUpper.indexOf('SPLIT') === 0) {
+          metodePembayaran = 'SPLIT';
+          const mSplit = metodeRaw.match(/CASH\s*(\d+).*?QRIS\s*(\d+)/i);
+          if (mSplit) {
+            splitCash = Number(mSplit[1]) || 0;
+            splitQris = Number(mSplit[2]) || 0;
+          }
+        }
+
+        const noteStr = String(jData[i][7] || '').trim();
+        let voidReason = '';
+        if (isVoid) {
+          const mVoid = noteStr.match(/^\[VOID:\s*([^|\]]+)/i);
+          voidReason = mVoid ? mVoid[1].trim() : noteStr;
+        }
+
+        const txItems = detailMap[String(txId)] || [];
+        const itemsSubtotal = txItems.reduce((s, it) => s + (Number(it.subtotal) || 0), 0);
+        const discount = (!isVoid && itemsSubtotal > totalBelanja) ? (itemsSubtotal - totalBelanja) : 0;
+
+        transactionsList.push({
+          idPenjual: txId,
+          tanggal: tglStr,
+          subtotal: itemsSubtotal > 0 ? itemsSubtotal : totalBelanja,
+          discount: discount,
+          totalBelanja: totalBelanja,
+          metodePembayaran: isVoid ? 'VOID' : metodePembayaran,
+          metodeLabel: metodeRaw,
+          splitCash: splitCash,
+          splitQris: splitQris,
+          nominalBayar: Number(jData[i][5]) || 0,
+          kembalian: Number(jData[i][6]) || 0,
+          note: noteStr,
+          device: String(jData[i][8] || '').trim(),
+          commissionRate: Number(jData[i][9]) || 0,
+          commissionAmount: Number(jData[i][10]) || 0,
+          netAmount: jData[i][11] !== '' && jData[i][11] !== undefined ? Number(jData[i][11]) : totalBelanja,
+          cashier: 'Kasir',
+          items: txItems,
+          synced: true,
+          isVoid: isVoid,
+          voidReason: voidReason
+        });
+      }
+    }
+
+    const shiftSheet = ss.getSheetByName('SHIFT CLOSING');
+    const shiftHistoryList = [];
+    if (shiftSheet && shiftSheet.getLastRow() > 1) {
+      const sData = shiftSheet.getDataRange().getValues();
+      const sMin = Math.max(1, sData.length - 30);
+      for (let i = sData.length - 1; i >= sMin; i--) {
+        const idShift = String(sData[i][0] || '').trim();
+        if (!idShift) continue;
+        shiftHistoryList.push({
+          idShift: idShift,
+          cashier: String(sData[i][1] || '-'),
+          openedAt: String(sData[i][2] || '-'),
+          closedAt: String(sData[i][3] || '-'),
+          openingCash: Number(sData[i][4]) || 0,
+          txCount: Number(sData[i][5]) || 0,
+          cashSales: Number(sData[i][6]) || 0,
+          qrisSales: Number(sData[i][7]) || 0,
+          onlineSales: Number(sData[i][8]) || 0,
+          onlineCommissionTotal: Number(sData[i][9]) || 0,
+          onlineNetSales: Number(sData[i][10]) || 0,
+          totalSales: Number(sData[i][11]) || 0,
+          payInTotal: Number(sData[i][12]) || 0,
+          payOutTotal: Number(sData[i][13]) || 0,
+          expectedCash: Number(sData[i][14]) || 0,
+          actualCash: Number(sData[i][15]) || 0,
+          variance: Number(sData[i][16]) || 0,
+          note: String(sData[i][17] || '')
+        });
       }
     }
 
@@ -1420,6 +1545,8 @@ function doGet(e) {
       categories: categories,
       products: products,
       stockLogs: stockLogs,
+      transactions: transactionsList,
+      shiftHistory: shiftHistoryList,
       nextIdPenjual: lastId + 1,
       serverTime: new Date().toISOString()
     })).setMimeType(ContentService.MimeType.JSON);
@@ -3270,6 +3397,8 @@ let nextIdPenjual = 581;
 let lastSyncTimestamp = 0;
 let reorderSyncTimer = null;
 let categorySyncTimer = null;
+let isProcessingTransaction = false;
+let isFlushingOfflineQueue = false;
 
 const STORAGE_KEYS = {
   PRODUCTS: 'pos_products_v2',
@@ -6013,8 +6142,51 @@ async function syncFromGoogleSheets(manualTrigger = false) {
         renderStockLogsTable();
       }
 
+      if (Array.isArray(data.transactions)) {
+        const localById = new Map();
+        transactions.forEach(lt => {
+          localById.set(String(lt.idPenjual), lt);
+        });
+
+        const cloudIds = new Set();
+        const mergedTxs = data.transactions.map(ct => {
+          const idKey = String(ct.idPenjual);
+          cloudIds.add(idKey);
+          const localMatch = localById.get(idKey);
+          return {
+            ...ct,
+            clientTxKey: localMatch ? localMatch.clientTxKey : undefined,
+            shiftId: localMatch ? localMatch.shiftId : null,
+            cashier: (localMatch && localMatch.cashier) ? localMatch.cashier : (ct.cashier || 'Kasir'),
+            synced: true
+          };
+        });
+
+        // Pertahankan transaksi lokal yang belum tersinkron ke Sheets
+        transactions.forEach(lt => {
+          const idKey = String(lt.idPenjual);
+          if (!cloudIds.has(idKey) && !lt.synced) {
+            mergedTxs.unshift(lt);
+          }
+        });
+
+        mergedTxs.sort((a, b) => (Number(b.idPenjual) || 0) - (Number(a.idPenjual) || 0));
+        transactions = mergedTxs;
+        saveTransactions();
+        renderHistoryList();
+        if (activeShift) renderShiftDashboard();
+      }
+
+      if (Array.isArray(data.shiftHistory) && data.shiftHistory.length > 0) {
+        const cloudShiftIds = new Set(data.shiftHistory.map(s => String(s.idShift)));
+        const localPendingShifts = shiftHistory.filter(s => !cloudShiftIds.has(String(s.idShift)));
+        shiftHistory = [...localPendingShifts, ...data.shiftHistory];
+        try { localStorage.setItem(STORAGE_KEYS.SHIFT_HISTORY, JSON.stringify(shiftHistory)); } catch (e) {}
+        renderHistoryList();
+      }
+
       updateSyncStatus('online', 'Sheets Terhubung');
-      if (manualTrigger) showToast('Katalog, urutan, kategori & stok berhasil disinkronkan dari Sheets!', 'success');
+      if (manualTrigger) showToast('Katalog, stok & riwayat transaksi berhasil disinkronkan dari Sheets!', 'success');
     } else {
       throw new Error(data.error || 'Respons server tidak valid');
     }
@@ -6503,173 +6675,200 @@ function calculateChange() {
 }
 
 async function processTransaction(shouldPrint = true) {
-  const { subtotal, discountAmount, grandTotal } = calculateCart();
-
-  let nominalBayar = grandTotal;
-  let kembalian = 0;
-  let splitCash = 0;
-  let splitQris = 0;
-
-  if (currentPaymentMethod === 'CASH') {
-    nominalBayar = parseFloat(document.getElementById('cashPaidInput').value) || 0;
-    if (nominalBayar < grandTotal) {
-      showToast('Nominal pembayaran kurang!', 'error');
-      return;
-    }
-    kembalian = nominalBayar - grandTotal;
-  } else if (currentPaymentMethod === 'SPLIT') {
-    splitCash = parseFloat(document.getElementById('splitCashInput').value) || 0;
-    splitQris = parseFloat(document.getElementById('splitQrisInput').value) || 0;
-    if (splitCash + splitQris !== grandTotal || splitCash <= 0 || splitQris <= 0) {
-      showToast('Jumlah Cash + QRIS harus sama dengan total tagihan!', 'error');
-      return;
-    }
-    nominalBayar = grandTotal;
-    kembalian = 0;
-  }
-
-  const cashierName = document.getElementById('cashierNameInput').value.trim() || (activeShift ? activeShift.cashier : 'Kasir 1');
-  const note = document.getElementById('payNoteInput').value.trim();
-  const deviceInfo = getDeviceInfo();
-  const comm = computeOnlineCommission(currentPaymentMethod, grandTotal);
+  // Cegah double submit / klik ganda & pastikan keranjang tidak kosong
+  if (isProcessingTransaction || cart.length === 0) return;
+  isProcessingTransaction = true;
 
   const btnPrint = document.getElementById('btnPayAndPrint');
   const btnOnly = document.getElementById('btnPayOnly');
   btnPrint.disabled = true;
   btnOnly.disabled = true;
-  btnPrint.innerHTML = `<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin-fast"></span> <span>Menyimpan...</span>`;
 
-  const now = new Date();
-  const dateStr = formatNowIndonesian(now);
-  const currentTxId = nextIdPenjual;
+  try {
+    const { subtotal, discountAmount, grandTotal } = calculateCart();
 
-  const txItems = cart.map(item => ({
-    idDetail: generateShortHex(),
-    idPenjual: currentTxId,
-    sku: item.sku,
-    nama: item.nama,
-    qty: item.qty,
-    price: item.price,
-    diskon: '',
-    hargaBeli: item.price,
-    subtotal: item.qty * item.price
-  }));
+    let nominalBayar = grandTotal;
+    let kembalian = 0;
+    let splitCash = 0;
+    let splitQris = 0;
 
-  const metodeLabelForSheets = currentPaymentMethod === 'SPLIT'
-    ? `SPLIT (CASH ${splitCash} + QRIS ${splitQris})`
-    : currentPaymentMethod;
-
-  const txRecord = {
-    idPenjual: currentTxId,
-    shiftId: activeShift ? activeShift.idShift : null,
-    tanggal: dateStr,
-    subtotal: subtotal,
-    discount: discountAmount,
-    totalBelanja: grandTotal,
-    metodePembayaran: currentPaymentMethod,
-    metodeLabel: metodeLabelForSheets,
-    splitCash: splitCash,
-    splitQris: splitQris,
-    commissionRate: comm.commissionRate,
-    commissionAmount: comm.commissionAmount,
-    netAmount: comm.netAmount,
-    device: deviceInfo,
-    totalKeuntungan: 0,
-    nominalBayar: nominalBayar,
-    kembalian: kembalian,
-    note: note,
-    cashier: cashierName,
-    items: txItems,
-    synced: false,
-    isVoid: false
-  };
-
-  txItems.forEach(item => {
-    const prod = products.find(p => p.sku === item.sku);
-    if (prod) {
-      prod.stock = (Number(prod.stock) || 0) - item.qty;
+    if (currentPaymentMethod === 'CASH') {
+      nominalBayar = parseFloat(document.getElementById('cashPaidInput').value) || 0;
+      if (nominalBayar < grandTotal) {
+        showToast('Nominal pembayaran kurang!', 'error');
+        btnPrint.disabled = false;
+        btnOnly.disabled = false;
+        return;
+      }
+      kembalian = nominalBayar - grandTotal;
+    } else if (currentPaymentMethod === 'SPLIT') {
+      splitCash = parseFloat(document.getElementById('splitCashInput').value) || 0;
+      splitQris = parseFloat(document.getElementById('splitQrisInput').value) || 0;
+      if (splitCash + splitQris !== grandTotal || splitCash <= 0 || splitQris <= 0) {
+        showToast('Jumlah Cash + QRIS harus sama dengan total tagihan!', 'error');
+        btnPrint.disabled = false;
+        btnOnly.disabled = false;
+        return;
+      }
+      nominalBayar = grandTotal;
+      kembalian = 0;
     }
-  });
-  saveLocalProducts();
 
-  if (activeTableId) {
-    openTables = openTables.filter(t => t.id !== activeTableId);
-    activeTableId = null;
-    saveOpenTables();
-  }
+    const cashierName = document.getElementById('cashierNameInput').value.trim() || (activeShift ? activeShift.cashier : 'Kasir 1');
+    const note = document.getElementById('payNoteInput').value.trim();
+    const deviceInfo = getDeviceInfo();
+    const comm = computeOnlineCommission(currentPaymentMethod, grandTotal);
 
-  nextIdPenjual += 1;
-  try { localStorage.setItem(STORAGE_KEYS.NEXT_ID, nextIdPenjual); } catch (e) {}
+    const now = new Date();
+    const dateStr = formatNowIndonesian(now);
+    const currentTxId = nextIdPenjual;
+    const clientTxKey = `TX-${Date.now()}-${generateShortHex()}`;
 
-  transactions.unshift(txRecord);
-  saveTransactions();
+    const txItems = cart.map(item => ({
+      idDetail: generateShortHex(),
+      idPenjual: currentTxId,
+      sku: item.sku,
+      nama: item.nama,
+      qty: item.qty,
+      price: item.price,
+      diskon: '',
+      hargaBeli: item.price,
+      subtotal: item.qty * item.price
+    }));
 
-  activeReceiptData = txRecord;
-  renderThermalReceipt(txRecord);
+    const metodeLabelForSheets = currentPaymentMethod === 'SPLIT'
+      ? `SPLIT (CASH ${splitCash} + QRIS ${splitQris})`
+      : currentPaymentMethod;
 
-  const apiUrl = getAppsScriptUrl();
-  if (apiUrl) {
-    const payload = {
-      action: 'SAVE_TRANSACTION',
-      transaction: {
-        idPenjual: txRecord.idPenjual,
-        totalBelanja: txRecord.totalBelanja,
-        metodePembayaran: metodeLabelForSheets,
-        totalKeuntungan: 0,
-        nominalBayar: txRecord.nominalBayar,
-        kembalian: txRecord.kembalian,
-        note: txRecord.note,
-        cashier: cashierName,
-        device: deviceInfo,
-        commissionRate: comm.commissionRate,
-        commissionAmount: comm.commissionAmount,
-        netAmount: comm.netAmount
-      },
-      items: txItems
+    const txRecord = {
+      clientTxKey,
+      idPenjual: currentTxId,
+      shiftId: activeShift ? activeShift.idShift : null,
+      tanggal: dateStr,
+      subtotal: subtotal,
+      discount: discountAmount,
+      totalBelanja: grandTotal,
+      metodePembayaran: currentPaymentMethod,
+      metodeLabel: metodeLabelForSheets,
+      splitCash: splitCash,
+      splitQris: splitQris,
+      commissionRate: comm.commissionRate,
+      commissionAmount: comm.commissionAmount,
+      netAmount: comm.netAmount,
+      device: deviceInfo,
+      totalKeuntungan: 0,
+      nominalBayar: nominalBayar,
+      kembalian: kembalian,
+      note: note,
+      cashier: cashierName,
+      items: txItems,
+      synced: false,
+      isVoid: false
     };
 
-    try {
-      const resp = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-      });
-      const resJson = await resp.json();
-      if (resJson && resJson.success) {
-        txRecord.synced = true;
-        if (resJson.idPenjual) {
-          txRecord.idPenjual = resJson.idPenjual;
-          nextIdPenjual = resJson.idPenjual + 1;
-          try { localStorage.setItem(STORAGE_KEYS.NEXT_ID, nextIdPenjual); } catch (e) {}
-          renderThermalReceipt(txRecord);
-        }
-        saveTransactions();
-        showToast('Transaksi tersimpan ke Google Sheets!', 'success');
-      } else {
-        throw new Error('Gagal simpan ke sheet');
+    txItems.forEach(item => {
+      const prod = products.find(p => p.sku === item.sku);
+      if (prod) {
+        prod.stock = (Number(prod.stock) || 0) - item.qty;
       }
-    } catch (e) {
-      console.warn('Offline queue fallback:', e);
-      enqueueOfflineTransaction(payload, txRecord.idPenjual);
-      showToast('Tersimpan lokal (Antrean Offline aktif)', 'info');
+    });
+    saveLocalProducts();
+
+    if (activeTableId) {
+      openTables = openTables.filter(t => t.id !== activeTableId);
+      activeTableId = null;
+      saveOpenTables();
     }
-  } else {
-    showToast('Transaksi tersimpan di perangkat!', 'success');
-  }
 
-  closeModal('payment');
-  resetCartAndReturn();
-  updateOpenTablesUI();
+    nextIdPenjual += 1;
+    try { localStorage.setItem(STORAGE_KEYS.NEXT_ID, nextIdPenjual); } catch (e) {}
 
-  if (shouldPrint) {
-    const printerCfg = getPrinterConfig();
-    if (printerCfg.autoPrint) {
-      window.print();
+    transactions.unshift(txRecord);
+    saveTransactions();
+
+    activeReceiptData = txRecord;
+    renderThermalReceipt(txRecord);
+
+    // Tutup modal & reset keranjang SEGERA sebelum sync ke Sheets
+    closeModal('payment');
+    resetCartAndReturn();
+    updateOpenTablesUI();
+
+    if (shouldPrint) {
+      const printerCfg = getPrinterConfig();
+      if (printerCfg.autoPrint) {
+        window.print();
+      } else {
+        openModal('receipt');
+      }
     } else {
       openModal('receipt');
     }
-  } else {
-    openModal('receipt');
+
+    // Sinkronisasi Google Sheets di latar belakang (tanpa await)
+    const apiUrl = getAppsScriptUrl();
+    if (apiUrl) {
+      const payload = {
+        action: 'SAVE_TRANSACTION',
+        transaction: {
+          clientTxKey: txRecord.clientTxKey,
+          idPenjual: txRecord.idPenjual,
+          totalBelanja: txRecord.totalBelanja,
+          metodePembayaran: metodeLabelForSheets,
+          totalKeuntungan: 0,
+          nominalBayar: txRecord.nominalBayar,
+          kembalian: txRecord.kembalian,
+          note: txRecord.note,
+          cashier: cashierName,
+          device: deviceInfo,
+          commissionRate: comm.commissionRate,
+          commissionAmount: comm.commissionAmount,
+          netAmount: comm.netAmount
+        },
+        items: txItems
+      };
+      syncTransactionInBackground(apiUrl, txRecord, payload);
+    } else {
+      showToast('Transaksi tersimpan di perangkat!', 'success');
+    }
+  } finally {
+    isProcessingTransaction = false;
+  }
+}
+
+async function syncTransactionInBackground(apiUrl, txRecord, payload) {
+  updateSyncStatus('syncing', 'Menyimpan...');
+  try {
+    const resp = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const resJson = await resp.json();
+    if (resJson && resJson.success) {
+      txRecord.synced = true;
+      if (resJson.idPenjual) {
+        txRecord.idPenjual = resJson.idPenjual;
+        if (resJson.idPenjual >= nextIdPenjual) {
+          nextIdPenjual = resJson.idPenjual + 1;
+          try { localStorage.setItem(STORAGE_KEYS.NEXT_ID, nextIdPenjual); } catch (e) {}
+        }
+        if (activeReceiptData && activeReceiptData.clientTxKey === txRecord.clientTxKey && previewMode === 'receipt') {
+          renderThermalReceipt(txRecord);
+        }
+      }
+      saveTransactions();
+      renderHistoryList();
+      updateSyncStatus('online', 'Sheets Terhubung');
+      showToast(`Struk #${txRecord.idPenjual} tersinkron ke Sheets`, 'success');
+    } else {
+      throw new Error('Gagal simpan ke sheet');
+    }
+  } catch (e) {
+    console.warn('Background sync gagal, masuk antrean offline:', e);
+    enqueueOfflineTransaction(payload, txRecord.idPenjual);
+    updateSyncStatus('offline', 'Antrean Offline');
+    showToast('Tersimpan lokal (masuk antrean sync)', 'info');
   }
 }
 
@@ -6980,6 +7179,7 @@ function updateOfflineQueueBadge() {
 }
 
 async function flushOfflineQueue() {
+  if (isFlushingOfflineQueue) return;
   const apiUrl = getAppsScriptUrl();
   if (!apiUrl) return;
 
@@ -6987,33 +7187,41 @@ async function flushOfflineQueue() {
   try { q = JSON.parse(localStorage.getItem(STORAGE_KEYS.OFFLINE_QUEUE) || '[]'); } catch (e) {}
   if (q.length === 0) return;
 
+  isFlushingOfflineQueue = true;
   const remaining = [];
-  for (const item of q) {
-    try {
-      const resp = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(item.payload)
-      });
-      const resJson = await resp.json();
-      if (resJson && resJson.success) {
-        const tx = transactions.find(t => t.idPenjual === item.localId);
-        if (tx) tx.synced = true;
-      } else {
+  try {
+    for (const item of q) {
+      try {
+        const resp = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(item.payload)
+        });
+        const resJson = await resp.json();
+        if (resJson && resJson.success) {
+          const tx = transactions.find(t =>
+            (item.payload?.transaction?.clientTxKey && t.clientTxKey === item.payload.transaction.clientTxKey) ||
+            t.idPenjual === item.localId
+          );
+          if (tx) tx.synced = true;
+        } else {
+          remaining.push(item);
+        }
+      } catch (e) {
         remaining.push(item);
       }
-    } catch (e) {
-      remaining.push(item);
     }
-  }
 
-  try { localStorage.setItem(STORAGE_KEYS.OFFLINE_QUEUE, JSON.stringify(remaining)); } catch (e) {}
-  saveTransactions();
-  renderHistoryList();
-  updateOfflineQueueBadge();
+    try { localStorage.setItem(STORAGE_KEYS.OFFLINE_QUEUE, JSON.stringify(remaining)); } catch (e) {}
+    saveTransactions();
+    renderHistoryList();
+    updateOfflineQueueBadge();
 
-  if (remaining.length === 0) {
-    showToast('Semua antrean offline berhasil terkirim ke Google Sheets!', 'success');
+    if (remaining.length === 0) {
+      showToast('Semua antrean offline berhasil terkirim ke Google Sheets!', 'success');
+    }
+  } finally {
+    isFlushingOfflineQueue = false;
   }
 }
 
@@ -7705,7 +7913,7 @@ function renderShiftDashboard() {
       <div class="flex items-center justify-between gap-2 px-2.5 py-2 bg-[var(--content)]/60 border border-[var(--border)]">
         <div class="min-w-0">
           <p class="text-xs font-bold truncate">${escapeHtml(t.noStruk || t.idPenjual)} <span class="text-[10px] font-mono text-[var(--link)]">[${escapeHtml(t.metodePembayaran)}]</span></p>
-          <p class="text-[10px] font-mono text-[var(--muted-foreground)]">${escapeHtml(t.waktu || '-')} ${t.catatan ? '• ' + escapeHtml(t.catatan) : ''}</p>
+          <p class="text-[10px] font-mono text-[var(--muted-foreground)]">${escapeHtml(t.tanggal || t.waktu || '-')} ${(t.catatan || t.note) ? '• ' + escapeHtml(t.catatan || t.note) : ''}</p>
         </div>
         <span class="text-xs font-mono font-extrabold text-[var(--success)] flex-shrink-0">${formatRp(t.totalBelanja)}</span>
       </div>
@@ -7748,8 +7956,18 @@ function switchView(viewName) {
     }
   });
 
-  if (viewName === 'history') renderHistoryList();
-  if (viewName === 'shift-dash') renderShiftDashboard();
+  if (viewName === 'history') {
+    renderHistoryList();
+    if (getAppsScriptUrl() && Date.now() - lastSyncTimestamp > 5000) {
+      syncFromGoogleSheets(false);
+    }
+  }
+  if (viewName === 'shift-dash') {
+    renderShiftDashboard();
+    if (getAppsScriptUrl() && Date.now() - lastSyncTimestamp > 5000) {
+      syncFromGoogleSheets(false);
+    }
+  }
   if (viewName === 'stock') {
     renderCategoryManagement();
     renderStockTable();
