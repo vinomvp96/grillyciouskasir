@@ -1324,13 +1324,16 @@ function doGet(e) {
 
     const stockSheet = ss.getSheetByName('STOCK');
     const stockMap = {};
+    const stockMapLower = {};
     if (stockSheet) {
       const stockData = stockSheet.getDataRange().getValues();
       for (let i = 2; i < stockData.length; i++) {
         const name = String(stockData[i][0] || '').trim();
         const sisa = stockData[i][4];
         if (name) {
-          stockMap[name] = typeof sisa === 'number' ? sisa : parseInt(sisa) || 0;
+          const val = typeof sisa === 'number' ? sisa : (parseInt(String(sisa || '').replace(/[^\d-]/g, ''), 10) || 0);
+          stockMap[name] = val;
+          stockMapLower[name.toLowerCase()] = val;
         }
       }
     }
@@ -1339,14 +1342,18 @@ function doGet(e) {
     const stockLogs = [];
     if (arusSheet && arusSheet.getLastRow() > 0) {
       const arusData = arusSheet.getDataRange().getValues();
+      // Prioritaskan kolom Q (SISA STOK) pada sheet ARUS STOCK sebagai sumber stok utama
       for (let i = 1; i < arusData.length; i++) {
         const sumName = String(arusData[i][11] || '').trim();
-        const sumMasuk = Number(arusData[i][13]) || 0;
-        const sumKeluar = Number(arusData[i][14]) || 0;
-        const sumPos = Number(arusData[i][15]) || 0;
         const sumSisa = arusData[i][16];
-        if (sumName && (sumMasuk !== 0 || sumKeluar !== 0 || sumPos !== 0) && stockMap[sumName] === undefined) {
-          stockMap[sumName] = typeof sumSisa === 'number' ? sumSisa : (parseInt(sumSisa) || 0);
+        if (sumName && sumSisa !== '' && sumSisa !== null && sumSisa !== undefined) {
+          const parsedSisa = typeof sumSisa === 'number'
+            ? sumSisa
+            : parseInt(String(sumSisa).replace(/[^\d-]/g, ''), 10);
+          if (!isNaN(parsedSisa)) {
+            stockMap[sumName] = parsedSisa;
+            stockMapLower[sumName.toLowerCase()] = parsedSisa;
+          }
         }
       }
 
@@ -1394,12 +1401,16 @@ function doGet(e) {
         }
         if (sku || nama) {
           const finalName = nama || sku;
+          const lowerName = finalName.toLowerCase();
+          const resolvedStock = stockMap[finalName] !== undefined
+            ? stockMap[finalName]
+            : (stockMapLower[lowerName] !== undefined ? stockMapLower[lowerName] : 50);
           products.push({
             sku: sku || finalName,
             nama: finalName,
             price: harga || 0,
             category: category || '',
-            stock: stockMap[finalName] !== undefined ? stockMap[finalName] : 50
+            stock: resolvedStock
           });
         }
       }
@@ -1719,6 +1730,8 @@ function doPost(e) {
         for (let d = 1; d <= 31; d++) rowArr.push('');
         stockSheet.getRange(nextStockRow, 1, 1, rowArr.length).setValues([rowArr]);
       }
+
+      ensureArusSummaryRow(getOrCreateArusStockSheet(ss), p.nama, p.category || '');
 
       return ContentService.createTextOutput(JSON.stringify({
         success: true,
